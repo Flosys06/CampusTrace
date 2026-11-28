@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Verified Found Items - CampusTrace{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold text-dark mb-1">Found Belongings</h2>
+            <p class="text-muted small mb-0">Browse verified found items held by campus security and submit an ownership claim.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('items.lost_items') }}" class="btn btn-ct-secondary btn-sm px-3">
+                <i class="bi bi-question-circle me-1"></i> View Lost Items
+            </a>
+        </div>
+    </div>
+
+    <!-- Search & Filter -->
+    <div class="filter-box">
+        <form action="{{ url_for('items.found_items') }}" method="GET" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small">Search by Item Name</label>
+                <input type="text" name="q" class="form-control" value="{{ search_query }}" placeholder="e.g. wallet, keys, ID card...">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Category</label>
+                <select name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% for cat in ['Electronics', 'ID & Cards', 'Books & Notes', 'Accessories', 'Bags & Wallets', 'Keys', 'Other'] %}
+                        <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Location</label>
+                <input type="text" name="location" class="form-control" value="{{ selected_location }}" placeholder="e.g. Library, Room 204...">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-ct-primary w-100">Filter</button>
+            </div>
+        </form>
+    </div>
+
+    {% if items %}
+        <div class="row g-4">
+            {% for item in items %}
+            <div class="col-lg-3 col-md-6">
+                <div class="item-card">
+                    <div class="item-card-img-wrapper">
+                        <div class="item-card-badge-container">
+                            <span class="ct-badge ct-badge-found">Found</span>
+                            <span class="ct-badge ct-badge-category">{{ item['category'] }}</span>
+                        </div>
+                        {% if item['image_filename'] %}
+                            <img src="{{ url_for('static', filename='uploads/' + item['image_filename']) }}" alt="{{ item['title'] }}" class="item-card-img">
+                        {% else %}
+                            <div class="item-card-placeholder">
+                                <i class="bi bi-image fs-1"></i>
+                                <small>No image provided</small>
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="item-card-body">
+                        <h5 class="item-card-title text-truncate" title="{{ item['title'] }}">{{ item['title'] }}</h5>
+                        <p class="item-card-desc">{{ item['description'][:90] }}{% if item['description']|length > 90 %}...{% endif %}</p>
+                        <div class="item-card-meta">
+                            <div class="item-card-meta-row">
+                                <i class="bi bi-geo-alt text-danger"></i>
+                                <span class="text-truncate">{{ item['location'] }}</span>
+                            </div>
+                            <div class="item-card-meta-row">
+                                <i class="bi bi-calendar3 text-primary"></i>
+                                <span>{{ item['incident_date'] }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="item-card-footer">
+                        <a href="{{ url_for('items.item_details', item_id=item['item_id']) }}" class="btn btn-sm btn-ct-outline w-100 fw-semibold">
+                            View Details &amp; Claim
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="ct-empty-state">
+            <i class="bi bi-box-seam text-secondary"></i>
+            <h5 class="fw-bold mt-2 text-dark">No Verified Found Items Currently Listed</h5>
+            <p class="text-muted small">Items verified by campus security will be listed here for student ownership claims.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

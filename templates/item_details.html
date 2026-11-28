@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item['title'] ~ ' - ' if item else '' }}Item Details - CampusTrace{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="mb-3">
+        <a href="{{ url_for('items.lost_items') }}" class="btn btn-sm btn-ct-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Back to Lost Items
+        </a>
+    </div>
+
+    {% if item %}
+    <div class="ct-panel">
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="item-card-img-wrapper rounded-3" style="height: 320px;">
+                    {% if item['image_filename'] %}
+                        <img src="{{ url_for('static', filename='uploads/' + item['image_filename']) }}" alt="{{ item['title'] }}" class="item-card-img">
+                    {% else %}
+                        <div class="item-card-placeholder">
+                            <i class="bi bi-image fs-1"></i>
+                            <small>No photograph provided</small>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="ct-badge {% if item['item_type'] == 'Lost' %}ct-badge-lost{% else %}ct-badge-found{% endif %}">{{ item['item_type'] }}</span>
+                    <span class="ct-badge ct-badge-category">{{ item['category'] }}</span>
+                    <span class="ct-badge ct-badge-{{ item['verification_status']|lower }}">{{ item['verification_status'] }}</span>
+                </div>
+
+                <h2 class="fw-bold mb-3">{{ item['title'] }}</h2>
+                <p class="text-secondary mb-4">{{ item['description'] }}</p>
+
+                <div class="row g-3 border-top pt-3">
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Location</small>
+                        <span class="fw-semibold"><i class="bi bi-geo-alt text-danger me-1"></i>{{ item['location'] }}</span>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Date of Incident</small>
+                        <span class="fw-semibold"><i class="bi bi-calendar3 text-amber me-1"></i>{{ item['incident_date'] }}</span>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Item Status</small>
+                        <span class="fw-semibold">{{ item['item_status'] }}</span>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Reported On</small>
+                        <span class="fw-semibold">{{ item['created_at'] }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="ct-empty-state">
+        <i class="bi bi-exclamation-circle"></i>
+        <h5 class="fw-bold mt-2">Item Not Found</h5>
+        <p class="text-muted small mb-0">The requested item report does not exist or has been removed.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
