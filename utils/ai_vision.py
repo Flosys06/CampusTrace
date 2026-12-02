@@ -5,9 +5,26 @@ import re
 import urllib.error
 import urllib.request
 from datetime import date
-from dotenv import load_dotenv
+from pathlib import Path
 
-load_dotenv()
+_ENV_PATH = Path(__file__).resolve().parent.parent / '.env'
+
+
+def _get_gemini_api_key():
+    """Return GEMINI_API_KEY from the environment or the project .env file."""
+    key = os.environ.get('GEMINI_API_KEY', '').strip()
+    if key:
+        return key
+
+    if _ENV_PATH.is_file():
+        for raw_line in _ENV_PATH.read_text(encoding='utf-8').splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            k, v = line.split('=', 1)
+            if k.strip() == 'GEMINI_API_KEY':
+                return v.strip().strip('"').strip("'")
+    return ''
 
 VALID_CATEGORIES = [
     'Electronics',
@@ -35,9 +52,9 @@ def _extract_exif_date(image_bytes):
 
 def analyze_item_image(image_bytes, mime_type='image/jpeg'):
     """Analyze an uploaded item image using Gemini Vision API (ignores filename)."""
-    api_key = os.environ.get('GEMINI_API_KEY', '').strip()
+    api_key = _get_gemini_api_key()
     if not api_key:
-        raise ValueError('GEMINI_API_KEY is not set. Please set it in your .env file or environment.')
+        raise ValueError('GEMINI_API_KEY is not set. Please add it to your .env file.')
 
     default_date = _extract_exif_date(image_bytes)
     prompt = (
@@ -113,3 +130,5 @@ def analyze_item_image(image_bytes, mime_type='image/jpeg'):
         'description': str(parsed.get('description', '')).strip(),
         'source': 'gemini',
     }
+
+#hello world test text (remove aftr use)
