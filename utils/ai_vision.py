@@ -7,7 +7,7 @@ import urllib.request
 from datetime import date
 
 # Paste your Gemini API key inside the quotes below:
-GEMINI_API_KEY = ""
+GEMINI_API_KEY = "YOUR_GEMINI_API_KEY"
 
 VALID_CATEGORIES = [
     'Electronics',
@@ -17,6 +17,9 @@ VALID_CATEGORIES = [
     'Bags & Wallets',
     'Keys',
     'Other',
+    'Stationery',
+    'Clothing',
+    'Jewelry',
 ]
 
 
@@ -65,7 +68,7 @@ def analyze_item_image(image_bytes, mime_type='image/jpeg'):
         },
     }
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode('utf-8'),
