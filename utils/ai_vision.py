@@ -5,9 +5,9 @@ import re
 import urllib.error
 import urllib.request
 from datetime import date
+from dotenv import load_dotenv
 
-# Paste your Gemini API key inside the quotes below:
-GEMINI_API_KEY = ""
+load_dotenv()
 
 VALID_CATEGORIES = [
     'Electronics',
@@ -32,9 +32,9 @@ def _extract_exif_date(image_bytes):
 
 def analyze_item_image(image_bytes, mime_type='image/jpeg'):
     """Analyze an uploaded item image using Gemini Vision API (ignores filename)."""
-    api_key = (GEMINI_API_KEY or os.environ.get('GEMINI_API_KEY', '')).strip()
+    api_key = os.environ.get('GEMINI_API_KEY', '').strip()
     if not api_key:
-        raise ValueError('GEMINI_API_KEY is not set. Please paste your key in utils/ai_vision.py.')
+        raise ValueError('GEMINI_API_KEY is not set. Please set it in your .env file or environment.')
 
     default_date = _extract_exif_date(image_bytes)
     prompt = (
