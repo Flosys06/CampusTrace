@@ -27,6 +27,16 @@
                         <span class="input-group-text"><i class="bi bi-envelope"></i></span>
                         <input type="email" class="form-control" id="email" name="email" value="{{ email or '' }}" placeholder="john.doe@college.edu" required>
                     </div>
+                    <small id="emailStatus" class="d-block mt-1"></small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="phone" class="form-label">Phone Number</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                        <input type="tel" class="form-control" id="phone" name="phone" value="{{ phone or '' }}" placeholder="9820112345 or +91 98201 12345" required>
+                    </div>
+                    <small id="phoneStatus" class="d-block mt-1"></small>
                 </div>
 
                 <div class="mb-3">
@@ -58,4 +68,47 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function verifyField(fieldName, inputId, statusId) {
+    const input = document.getElementById(inputId);
+    const statusEl = document.getElementById(statusId);
+    const value = input.value.trim();
+
+    if (!value) {
+        statusEl.textContent = '';
+        statusEl.className = 'd-block mt-1';
+        return;
+    }
+
+    statusEl.textContent = 'Checking...';
+    statusEl.className = 'text-muted d-block mt-1';
+
+    try {
+        const res = await fetch('{{ url_for("auth.verify_contact") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ [fieldName]: value })
+        });
+        const data = await res.json();
+        const result = data[fieldName];
+        if (!result) return;
+
+        statusEl.textContent = result.message;
+        statusEl.className = result.valid ? 'text-success d-block mt-1' : 'text-danger d-block mt-1';
+    } catch (err) {
+        statusEl.textContent = '';
+    }
+}
+
+document.getElementById('email').addEventListener('blur', function () {
+    verifyField('email', 'email', 'emailStatus');
+});
+
+document.getElementById('phone').addEventListener('blur', function () {
+    verifyField('phone', 'phone', 'phoneStatus');
+});
+</script>
 {% endblock %}

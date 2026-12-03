@@ -11,11 +11,7 @@ _ENV_PATH = Path(__file__).resolve().parent.parent / '.env'
 
 
 def _get_gemini_api_key():
-    """Return GEMINI_API_KEY from the environment or the project .env file."""
-    key = os.environ.get('GEMINI_API_KEY', '').strip()
-    if key:
-        return key
-
+    """Return GEMINI_API_KEY from the project .env file, falling back to the environment."""
     if _ENV_PATH.is_file():
         for raw_line in _ENV_PATH.read_text(encoding='utf-8').splitlines():
             line = raw_line.strip()
@@ -23,8 +19,11 @@ def _get_gemini_api_key():
                 continue
             k, v = line.split('=', 1)
             if k.strip() == 'GEMINI_API_KEY':
-                return v.strip().strip('"').strip("'")
-    return ''
+                val = v.strip().strip('"').strip("'")
+                if val:
+                    return val
+
+    return os.environ.get('GEMINI_API_KEY', '').strip()
 
 VALID_CATEGORIES = [
     'Electronics',

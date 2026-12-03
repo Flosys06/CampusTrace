@@ -2,7 +2,7 @@ import os
 from dotenv import load_dotenv
 from flask import Flask, render_template, session, redirect, url_for
 
-load_dotenv()
+load_dotenv(override=True)
 
 from utils.database import init_db, close_db, query_db
 from routes.auth import auth_bp

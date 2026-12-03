@@ -57,12 +57,19 @@ def init_db(app=None):
             user_id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             email TEXT UNIQUE NOT NULL,
+            phone TEXT,
             password_hash TEXT NOT NULL,
             role TEXT NOT NULL DEFAULT 'student',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             last_login TIMESTAMP
         );
     """)
+
+    # Add phone column to existing databases if missing
+    cursor.execute("PRAGMA table_info(users)")
+    user_columns = {row[1] for row in cursor.fetchall()}
+    if 'phone' not in user_columns:
+        cursor.execute("ALTER TABLE users ADD COLUMN phone TEXT")
 
     # 2. Items Table
     cursor.execute("""

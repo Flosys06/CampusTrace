@@ -1,8 +1,8 @@
-import re
 from functools import wraps
-from flask import Blueprint, render_template, redirect, url_for, flash, request, session
+from flask import Blueprint, render_template, redirect, url_for, flash, request, session, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 from utils.database import query_db, execute_db
+from utils.validation import validate_email, validate_phone
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
@@ -38,28 +38,35 @@ def register():
     if request.method == 'POST':
         name = request.form.get('name', '').strip()
         email = request.form.get('email', '').strip().lower()
+        phone = request.form.get('phone', '').strip()
         password = request.form.get('password', '')
         confirm_password = request.form.get('confirm_password', '')
 
         # Input validation
-        if not name or not email or not password or not confirm_password:
+        if not name or not email or not phone or not password or not confirm_password:
             flash('All fields are required. Please fill in the entire form.', 'danger')
-            return render_template('register.html', name=name, email=email)
+            return render_template('register.html', name=name, email=email, phone=phone)
 
-        # Basic email format check
-        email_regex = r'^[\w\.-]+@[\w\.-]+\.\w+$'
-        if not re.match(email_regex, email):
-            flash('Please enter a valid college email address.', 'danger')
-            return render_template('register.html', name=name, email=email)
+        email_valid, email_result = validate_email(email)
+        if not email_valid:
+            flash(email_result, 'danger')
+            return render_template('register.html', name=name, email=email, phone=phone)
+        email = email_result
+
+        phone_valid, phone_result = validate_phone(phone)
+        if not phone_valid:
+            flash(phone_result, 'danger')
+            return render_template('register.html', name=name, email=email, phone=phone)
+        normalized_phone = phone_result
 
         # Password matching & length check
         if len(password) < 6:
             flash('Password must be at least 6 characters long.', 'danger')
-            return render_template('register.html', name=name, email=email)
+            return render_template('register.html', name=name, email=email, phone=phone)
 
         if password != confirm_password:
             flash('Passwords do not match. Please verify and try again.', 'danger')
-            return render_template('register.html', name=name, email=email)
+            return render_template('register.html', name=name, email=email, phone=phone)
 
         # Check for existing email in SQLite database
         existing_user = query_db(
@@ -70,25 +77,48 @@ def register():
 
         if existing_user:
             flash('An account with this email already exists. Please sign in.', 'warning')
-            return render_template('register.html', name=name, email=email)
+            return render_template('register.html', name=name, email=email, phone=phone)
 
         # Hash password and insert into users table
         password_hash = generate_password_hash(password)
         try:
             user_id = execute_db(
                 """
-                INSERT INTO users (name, email, password_hash, role)
-                VALUES (?, ?, ?, 'student')
+                INSERT INTO users (name, email, phone, password_hash, role)
+                VALUES (?, ?, ?, ?, 'student')
                 """,
-                (name, email, password_hash)
+                (name, email, normalized_phone, password_hash)
             )
             flash('Registration successful! You can now sign in with your credentials.', 'success')
             return redirect(url_for('auth.login'))
         except Exception as e:
-            flash(f'An error occurred during registration. Please try again.', 'danger')
-            return render_template('register.html', name=name, email=email)
+            flash('An error occurred during registration. Please try again.', 'danger')
+            return render_template('register.html', name=name, email=email, phone=phone)
 
     return render_template('register.html')
+
+
+@auth_bp.route('/verify-contact', methods=['POST'])
+def verify_contact():
+    """Verify whether an email and/or phone number is valid and return JSON status."""
+    data = request.get_json(silent=True) or {}
+    response = {}
+
+    if 'email' in data:
+        is_valid, result = validate_email(data.get('email'))
+        response['email'] = {
+            'valid': is_valid,
+            'message': 'Valid email address.' if is_valid else result,
+        }
+
+    if 'phone' in data:
+        is_valid, result = validate_phone(data.get('phone'))
+        response['phone'] = {
+            'valid': is_valid,
+            'message': 'Valid phone number.' if is_valid else result,
+        }
+
+    return jsonify(response)
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
