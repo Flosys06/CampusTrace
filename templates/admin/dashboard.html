@@ -8,15 +8,11 @@
 
     {% set tiles = [
         ('admin.verification', {}, 'bi-inbox', 'Awaiting handover', stats.awaiting_handover, 'text-amber'),
-        ('admin.reports', {'type': 'Found'}, 'bi-safe', 'In your custody' if session.get('role') != 'admin' else 'In custody', stats.in_custody, 'text-success'),
-        ('admin.claims', {'status': 'Pending'}, 'bi-person-question', 'Claims to review', stats.pending_claims, 'text-warning'),
-        ('admin.claims', {'status': 'Approved'}, 'bi-bag-check', 'Ready for pickup', stats.ready_for_pickup, 'text-info'),
         ('admin.returns', {}, 'bi-check2-all', 'Returned', stats.returned, 'text-primary'),
-        ('admin.reports', {'type': 'Lost', 'status': 'Pending'}, 'bi-search', 'Lost reports to verify', stats.pending_lost, 'text-danger'),
     ] %}
     <div class="row g-3 mb-4">
         {% for endpoint, args, icon, label, value, color in tiles %}
-        <div class="col-6 col-md-4 col-xl-2">
+        <div class="col-6">
             <a href="{{ url_for(endpoint, **args) }}" class="text-decoration-none">
                 <div class="metric-box h-100">
                     <i class="bi {{ icon }} fs-4 {{ color }}"></i>
@@ -41,22 +37,42 @@
     {% endif %}
 
     <div class="ct-panel">
-        <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-amber me-2"></i>Recent Activity</h5>
-        {% if events %}
-            <ul class="ct-timeline">
-                {% for e in events %}
-                <li>
-                    <div class="d-flex justify-content-between flex-wrap gap-2">
-                        <span><strong>{{ e['action'] }}</strong> ·
-                            <a href="{{ url_for('admin.item_record', item_id=e['item_id']) }}" class="text-amber text-decoration-none">{{ e['title'] }}</a></span>
-                        <small class="text-muted">{{ e['created_at'] }}</small>
-                    </div>
-                    <small class="text-muted">{{ e['actor_name'] or 'System' }}{% if e['actor_role'] %} ({{ e['actor_role'] }}){% endif %}{% if e['details'] %}: {{ e['details'] }}{% endif %}</small>
-                </li>
-                {% endfor %}
-            </ul>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h5 class="fw-bold mb-0"><i class="bi bi-search text-amber me-2"></i>Lost Reports</h5>
+            <a href="{{ url_for('admin.reports', type='Lost') }}" class="btn btn-sm btn-ct-outline">View all</a>
+        </div>
+        {% if lost_reports %}
+        <div class="table-responsive">
+        <table class="ct-table">
+            <thead>
+                <tr><th>#</th><th>Item</th><th>Reported by</th><th>Where / When</th><th>Verification</th><th></th></tr>
+            </thead>
+            <tbody>
+            {% for i in lost_reports %}
+                <tr>
+                    <td class="text-muted">{{ i['item_id'] }}</td>
+                    <td><div class="fw-semibold">{{ i['title'] }}</div><small class="text-muted">{{ i['category'] }}</small></td>
+                    <td><small>{{ i['reporter_name'] }}<br><span class="text-muted">{{ i['reporter_student_id'] or '' }}</span></small></td>
+                    <td><small>{{ i['location'] }}<br><span class="text-muted">{{ i['incident_date'] }}</span></small></td>
+                    <td>
+                        <span class="ct-badge ct-badge-{{ i['verification_status']|lower }}">{{ i['verification_status'] }}</span>
+                        {% if i['verification_status'] == 'Pending' %}
+                        <form action="{{ url_for('admin.verify_lost_report', item_id=i['item_id']) }}" method="POST" class="d-flex gap-1 mt-2">
+                            <input type="hidden" name="next" value="{{ request.full_path }}">
+                            <input type="text" name="remarks" class="form-control form-control-sm" placeholder="Remarks" maxlength="300" style="min-width: 110px;">
+                            <button name="decision" value="Approved" class="btn btn-sm btn-success" title="Approve"><i class="bi bi-check-lg"></i></button>
+                            <button name="decision" value="Rejected" class="btn btn-sm btn-outline-danger" title="Reject (remarks required)"><i class="bi bi-x-lg"></i></button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td><a href="{{ url_for('admin.item_record', item_id=i['item_id']) }}" class="btn btn-sm btn-ct-outline">Record</a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
         {% else %}
-            <p class="text-muted small mb-0">No activity yet.</p>
+            <p class="text-muted small mb-0">No lost reports.</p>
         {% endif %}
     </div>
 </div>

@@ -1,10 +1,3 @@
-{% set links = [
-    ('admin.dashboard', 'bi-speedometer2', 'Overview'),
-    ('admin.verification', 'bi-inbox', 'Incoming Handovers'),
-    ('admin.claims', 'bi-person-check', 'Claims'),
-    ('admin.reports', 'bi-folder2-open', 'Reports'),
-    ('admin.returns', 'bi-journal-check', 'Return Records'),
-] %}
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
         <h2 class="fw-bold text-dark mb-0">
@@ -15,15 +8,3 @@
         </small>
     </div>
 </div>
-<ul class="nav ct-subnav mb-4 flex-wrap">
-    {% for endpoint, icon, label in links %}
-        <li class="nav-item">
-            <a class="nav-link {% if request.endpoint == endpoint %}active{% endif %}" href="{{ url_for(endpoint) }}"><i class="bi {{ icon }} me-1"></i>{{ label }}</a>
-        </li>
-    {% endfor %}
-    {% if session.get('role') == 'admin' %}
-        <li class="nav-item">
-            <a class="nav-link {% if request.endpoint == 'admin.faculty' %}active{% endif %}" href="{{ url_for('admin.faculty') }}"><i class="bi bi-people me-1"></i>Faculty</a>
-        </li>
-    {% endif %}
-</ul>

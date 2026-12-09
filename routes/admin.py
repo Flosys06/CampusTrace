@@ -75,22 +75,9 @@ def dashboard():
                        params + tuple(extra_params), one=True)
         return row['n']
 
-    def claim_count(status):
-        row = query_db(f"""
-            SELECT COUNT(*) AS n FROM claims c JOIN items i ON i.item_id = c.item_id
-            WHERE {cond} AND c.status = ?
-        """, params + (status,), one=True)
-        return row['n']
-
     stats = {
         'awaiting_handover': count("i.item_type = 'Found' AND i.custody_status = 'Awaiting Handover'"),
-        'in_custody': count("i.item_type = 'Found' AND i.custody_status = 'In Custody'"),
-        'pending_claims': claim_count('Pending'),
-        'ready_for_pickup': claim_count('Approved'),
         'returned': count("i.item_status = 'Returned'"),
-        'pending_lost': query_db(
-            "SELECT COUNT(*) AS n FROM items WHERE item_type = 'Lost' AND verification_status = 'Pending'",
-            one=True)['n'],
     }
     disputes = query_db(f"""
         SELECT r.*, i.title, o.name AS owner_name
@@ -98,15 +85,16 @@ def dashboard():
         WHERE {cond} AND r.owner_disputed = 1
         ORDER BY r.owner_confirmed_at DESC
     """, params)
-    events = query_db(f"""
-        SELECT e.*, i.title, u.name AS actor_name, u.role AS actor_role
-        FROM item_events e
-        JOIN items i ON i.item_id = e.item_id
-        LEFT JOIN users u ON u.user_id = e.actor_id
-        WHERE {cond}
-        ORDER BY e.created_at DESC, e.event_id DESC LIMIT 12
-    """, params)
-    return render_template('admin/dashboard.html', stats=stats, disputes=disputes, events=events)
+    # Same data as /admin/reports?type=Lost (lost reports are visible to all staff).
+    lost_reports = query_db("""
+        SELECT i.*, u.name AS reporter_name, u.student_id AS reporter_student_id
+        FROM items i
+        JOIN users u ON u.user_id = i.user_id
+        WHERE i.item_type = 'Lost'
+        ORDER BY i.created_at DESC
+    """)
+    return render_template('admin/dashboard.html', stats=stats, disputes=disputes,
+                           lost_reports=lost_reports)
 
 
 # --------------------------------------------------------------------------- handovers
