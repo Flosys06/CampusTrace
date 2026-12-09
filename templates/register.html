@@ -6,6 +6,41 @@
 <div class="container">
     <div class="auth-container">
         <div class="ct-panel">
+            {% if verify_mode and pending %}
+            <div class="ct-panel-header text-center">
+                <i class="bi bi-shield-lock-fill fs-1 text-amber"></i>
+                <h3 class="fw-bold mt-2">Verify Your Email</h3>
+                <p class="text-muted small mb-0">
+                    Enter the 6-digit code sent to <strong>{{ pending['email'] }}</strong>. The code expires in 5 minutes.
+                </p>
+            </div>
+
+            <form action="{{ url_for('auth.register_verify') }}" method="POST">
+                <div class="mb-3">
+                    <label for="email_otp" class="form-label">Email Verification Code</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-envelope-check"></i></span>
+                        <input type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" class="form-control" id="email_otp" name="email_otp" placeholder="6-digit email code" required autofocus>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-ct-primary w-100 py-2 mt-2">
+                    Verify &amp; Create Account
+                </button>
+            </form>
+
+            <div class="d-flex justify-content-center mt-3">
+                <form action="{{ url_for('auth.register_resend') }}" method="POST">
+                    <button type="submit" class="btn btn-ct-secondary btn-sm">Resend Verification Code</button>
+                </form>
+            </div>
+
+            <div class="text-center mt-4 pt-3 border-top">
+                <p class="small text-muted mb-0">
+                    Need to change your details? <a href="{{ url_for('auth.register', reset=1) }}" class="text-amber fw-bold text-decoration-none">Start over</a>
+                </p>
+            </div>
+            {% else %}
             <div class="ct-panel-header text-center">
                 <i class="bi bi-person-plus-fill fs-1 text-amber"></i>
                 <h3 class="fw-bold mt-2">Create Account</h3>
@@ -22,10 +57,10 @@
                 </div>
 
                 <div class="mb-3">
-                    <label for="email" class="form-label">College Email Address</label>
+                    <label for="email" class="form-label">Email Address</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                        <input type="email" class="form-control" id="email" name="email" value="{{ email or '' }}" placeholder="john.doe@college.edu" required>
+                        <input type="email" class="form-control" id="email" name="email" value="{{ email or '' }}" placeholder="you@gmail.com" required>
                     </div>
                     <small id="emailStatus" class="d-block mt-1"></small>
                 </div>
@@ -34,7 +69,7 @@
                     <label for="phone" class="form-label">Phone Number</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-telephone"></i></span>
-                        <input type="tel" class="form-control" id="phone" name="phone" value="{{ phone or '' }}" placeholder="9820112345 or +91 98201 12345" required>
+                        <input type="tel" class="form-control" id="phone" name="phone" value="{{ phone or '' }}" minlength="10" maxlength="10" placeholder="9820112345 or +91 98201 12345" required>
                     </div>
                     <small id="phoneStatus" class="d-block mt-1"></small>
                 </div>
@@ -85,6 +120,7 @@
                     Already registered? <a href="{{ url_for('auth.login') }}" class="text-amber fw-bold text-decoration-none">Sign in here</a>
                 </p>
             </div>
+            {% endif %}
         </div>
     </div>
 </div>
@@ -95,6 +131,7 @@
 async function verifyField(fieldName, inputId, statusId) {
     const input = document.getElementById(inputId);
     const statusEl = document.getElementById(statusId);
+    if (!input || !statusEl) return;
     const value = input.value.trim();
 
     if (!value) {
@@ -123,12 +160,18 @@ async function verifyField(fieldName, inputId, statusId) {
     }
 }
 
-document.getElementById('email').addEventListener('blur', function () {
-    verifyField('email', 'email', 'emailStatus');
-});
+const emailInput = document.getElementById('email');
+if (emailInput) {
+    emailInput.addEventListener('blur', function () {
+        verifyField('email', 'email', 'emailStatus');
+    });
+}
 
-document.getElementById('phone').addEventListener('blur', function () {
-    verifyField('phone', 'phone', 'phoneStatus');
-});
+const phoneInput = document.getElementById('phone');
+if (phoneInput) {
+    phoneInput.addEventListener('blur', function () {
+        verifyField('phone', 'phone', 'phoneStatus');
+    });
+}
 </script>
 {% endblock %}

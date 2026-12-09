@@ -63,7 +63,7 @@ def validate_email(email, check_existence=True):
     if len(cleaned) > 254 or ".." in cleaned:
         return False, "Please enter a valid email address."
     if not _EMAIL_REGEX.match(cleaned):
-        return False, "Please enter a valid email address (e.g., name@college.edu)."
+        return False, "Please enter a valid email address (e.g., name@gmail.com)."
 
     if check_existence:
         domain = cleaned.split("@", 1)[1]
@@ -83,6 +83,8 @@ def validate_phone(phone):
     raw = (phone or "").strip()
     if not raw:
         return False, "Phone number is required."
+    if len(raw) > 18:
+        return False, "Phone number is too long (maximum 18 characters)."
     if not _PHONE_ALLOWED_CHARS.match(raw):
         return False, "Phone number can only contain digits, spaces, hyphens, parentheses, and an optional leading +."
 

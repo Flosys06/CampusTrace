@@ -211,6 +211,30 @@ def init_db(app=None):
         );
     """)
 
+    # 8. Pending Registrations Table (temporary storage until email OTP is verified)
+    cursor.execute("PRAGMA table_info(pending_registrations)")
+    pending_cols = {row[1] for row in cursor.fetchall()}
+    if 'phone_otp_hash' in pending_cols:
+        cursor.execute("DROP TABLE pending_registrations")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS pending_registrations (
+            pending_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            student_id TEXT NOT NULL,
+            department TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            email_otp_hash TEXT NOT NULL,
+            email_verified INTEGER NOT NULL DEFAULT 0,
+            email_attempts INTEGER NOT NULL DEFAULT 0,
+            expires_at REAL NOT NULL,
+            last_email_sent_at REAL NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+
     conn.commit()
 
     # Seed Default Administrator if no admin exists
