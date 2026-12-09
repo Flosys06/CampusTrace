@@ -51,7 +51,7 @@ CampusTrace_miniproject/
 
 2. **Install dependencies**:
    ```powershell
-   pip install Flask Werkzeug
+   pip install -r requirements.txt
    ```
 
 3. **Configure environment variables**:
