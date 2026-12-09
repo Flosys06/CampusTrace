@@ -44,20 +44,26 @@
                 </div>
 
                 <h2 class="fw-bold mb-2">{{ item['title'] }}</h2>
-                <p class="text-secondary mb-4">{{ item['description'] }}</p>
+                    <p class="text-secondary mb-4">{{ item['description'] }}</p>
 
                 <div class="row g-3 border-top pt-3">
                     <div class="col-sm-6">
                         <small class="text-muted d-block">{{ 'Found At' if item['item_type'] == 'Found' else 'Last Known Location' }}</small>
                         <span class="fw-semibold"><i class="bi bi-geo-alt text-danger me-1"></i>{{ item['location'] }}</span>
                     </div>
+                    {% if item['item_type'] == 'Found' %}
                     <div class="col-sm-6">
-                        <small class="text-muted d-block">Date {{ item['item_type'] }}</small>
+                        <small class="text-muted d-block">Date Found</small>
                         <span class="fw-semibold"><i class="bi bi-calendar3 text-amber me-1"></i>{{ item['incident_date'] }}</span>
                     </div>
+                    {% endif %}
                     <div class="col-sm-6">
                         <small class="text-muted d-block">Reported On</small>
                         <span class="fw-semibold">{{ item['created_at'] }}</span>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Item Code</small>
+                        <span class="fw-semibold"><i class="bi bi-upc-scan text-amber me-1"></i>{{ item['item_code'] }}</span>
                     </div>
                     {% if item['item_type'] == 'Found' and item['custodian_name'] %}
                     <div class="col-sm-6">
@@ -85,8 +91,21 @@
         </div>
     </div>
 
+    {% if filed_claim %}
+    <div class="ct-panel mt-4">
+        <h5 class="fw-bold mb-3">Claim Information</h5>
+        <dl class="row mb-3">
+            <dt class="col-sm-3">Name</dt><dd class="col-sm-9">{{ filed_claim['name'] }}</dd>
+            <dt class="col-sm-3">USN</dt><dd class="col-sm-9">{{ filed_claim['usn'] }}</dd>
+            <dt class="col-sm-3">Department</dt><dd class="col-sm-9">{{ filed_claim['department'] }}</dd>
+            <dt class="col-sm-3">Date and time</dt><dd class="col-sm-9">{{ filed_claim['filed_at'] }}</dd>
+        </dl>
+        <img src="{{ url_for('static', filename='uploads/' ~ filed_claim['photo_filename']) }}" alt="Claim photo for {{ filed_claim['name'] }}" class="img-thumbnail" style="max-height: 280px;">
+    </div>
+    {% endif %}
+
     {# ---------------- Claim section for found items ---------------- #}
-    {% if item['item_type'] == 'Found' %}
+    {% if item['item_type'] == 'Found' and not filed_claim %}
         <div class="ct-panel mt-4">
             {% if my_claim and my_claim['status'] in ['Pending', 'Approved', 'Returned'] %}
                 <h5 class="fw-bold mb-2"><i class="bi bi-card-checklist text-amber me-2"></i>Your Claim</h5>
@@ -139,14 +158,14 @@
     {# ---------------- Possible matches for lost items ---------------- #}
     {% if item['item_type'] == 'Lost' and item['item_status'] == 'Active' %}
         <div class="mt-4">
-            <h4 class="fw-bold mb-1"><i class="bi bi-magic text-amber me-2"></i>Possible Matches</h4>
-            <p class="text-muted small mb-3">Found items held by faculty that look similar to this report (matched even with spelling differences).</p>
+            <h4 class="fw-bold mb-1">More like this</h4>
+            <p class="text-muted small mb-3">Similar items  that have been reported</p>
             {% if possible_matches %}
                 {% with items=possible_matches, item_type='Found' %}{% include 'partials/item_grid.html' %}{% endwith %}
             {% else %}
                 <div class="ct-empty-state py-4">
                     <i class="bi bi-hourglass text-secondary"></i>
-                    <p class="text-muted small mb-0 mt-2">No similar found items yet. Check back later; new items are listed as soon as a faculty member receives them.</p>
+                    <p class="text-muted small mb-0 mt-2">No similar found items yet. Check back later, new items are listed as soon as someone reports them.</p>
                 </div>
             {% endif %}
         </div>

@@ -1,9 +1,29 @@
 import sqlite3
 import os
+import secrets
+import string
 from flask import g, current_app
 from werkzeug.security import generate_password_hash
 
 DATABASE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'database.db')
+
+
+def _new_item_code():
+    alphabet = string.ascii_uppercase + string.digits
+    while True:
+        code = ''.join(secrets.choice(alphabet) for _ in range(6))
+        if any(c.isalpha() for c in code) and any(c.isdigit() for c in code):
+            return code
+
+
+def insert_item(sql, args):
+    """Insert a report with a random identifier, retrying unique-code collisions."""
+    while True:
+        try:
+            return execute_db(sql, tuple(args) + (_new_item_code(),))
+        except sqlite3.IntegrityError as exc:
+            if 'items.item_code' not in str(exc):
+                raise
 
 def get_db():
     """Get database connection for current request context, or create a new one."""
@@ -113,6 +133,7 @@ def init_db(app=None):
     """)
 
     _add_missing_columns(cursor, 'items', {
+        'item_code': 'TEXT',
         # Found-item custody chain: finder (items.user_id) -> faculty custodian -> owner
         'custodian_id': 'INTEGER REFERENCES users(user_id) ON DELETE SET NULL',
         'custody_status': 'TEXT',      # Awaiting Handover / In Custody / Returned / Handover Rejected
@@ -120,6 +141,15 @@ def init_db(app=None):
         'storage_location': 'TEXT',    # where the faculty is keeping the item
         'received_at': 'TIMESTAMP',
     })
+    cursor.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_items_item_code ON items(item_code)')
+    missing_codes = cursor.execute("SELECT item_id FROM items WHERE item_code IS NULL OR item_code = ''").fetchall()
+    for (item_id,) in missing_codes:
+        while True:
+            try:
+                cursor.execute('UPDATE items SET item_code = ? WHERE item_id = ?', (_new_item_code(), item_id))
+                break
+            except sqlite3.IntegrityError:
+                continue
 
     # 3. Claims Table
     cursor.execute("""
@@ -144,6 +174,28 @@ def init_db(app=None):
         'lost_date': 'TEXT',
         'pickup_instructions': 'TEXT',
     })
+
+    # Staff-filed claims for verified lost reports, including claimant snapshots.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS lost_item_claims (
+            claim_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id INTEGER NOT NULL REFERENCES items(item_id) ON DELETE CASCADE,
+            filed_by INTEGER NOT NULL REFERENCES users(user_id),
+            name TEXT NOT NULL,
+            usn TEXT NOT NULL,
+            department TEXT NOT NULL,
+            photo_filename TEXT NOT NULL,
+            filed_at TEXT NOT NULL
+        )
+    """)
+    # Apply the same board transition to claims filed before this workflow existed.
+    cursor.execute("""
+        UPDATE items SET item_type = 'Found', custody_status = 'In Custody',
+            custodian_id = (SELECT filed_by FROM lost_item_claims c
+                            WHERE c.item_id = items.item_id ORDER BY claim_id DESC LIMIT 1)
+        WHERE item_type = 'Lost'
+          AND EXISTS (SELECT 1 FROM lost_item_claims c WHERE c.item_id = items.item_id)
+    """)
 
     # 4. Verification Table
     cursor.execute("""

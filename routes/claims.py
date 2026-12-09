@@ -39,6 +39,10 @@ def submit_claim(item_id):
 
     back = redirect(url_for('items.item_details', item_id=item_id))
 
+    if query_db('SELECT 1 FROM lost_item_claims WHERE item_id = ?', (item_id,), one=True):
+        flash('A claim has already been filed for this item by staff.', 'info')
+        return back
+
     if item['item_status'] != 'Active':
         flash('This item has already been claimed or returned.', 'warning')
         return back

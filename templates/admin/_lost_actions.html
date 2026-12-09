@@ -1,0 +1,15 @@
+<div class="d-flex gap-2 flex-wrap">
+    {% if i['verification_status'] == 'Approved' %}
+    <a href="{{ url_for('admin.file_lost_claim', item_id=i['item_id']) }}" class="btn btn-sm btn-ct-primary">File Claim</a>
+    {% else %}
+    {% if request.endpoint != 'admin.item_record' %}
+    <a href="{{ url_for('admin.item_record', item_id=i['item_id']) }}" class="btn btn-sm btn-ct-outline">View</a>
+    {% endif %}
+    {% if i['verification_status'] == 'Pending' and request.endpoint == 'admin.item_record' %}
+    <form action="{{ url_for('admin.verify_lost_report', item_id=i['item_id']) }}" method="POST">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button name="decision" value="Approved" class="btn btn-lg btn-success px-4 py-3 fw-semibold">Verify Listing</button>
+    </form>
+    {% endif %}
+    {% endif %}
+</div>

@@ -4,7 +4,7 @@ from datetime import date
 from flask import Blueprint, render_template, redirect, url_for, flash, request, session, current_app, jsonify, abort
 from werkzeug.utils import secure_filename
 from routes.auth import login_required
-from utils.database import query_db, execute_db, log_event
+from utils.database import query_db, execute_db, log_event, insert_item
 from utils.ai_vision import analyze_item_image
 from utils.constants import CATEGORIES, STAFF_ROLES
 from utils.fuzzy_search import fuzzy_filter, suggest_correction
@@ -70,7 +70,7 @@ def _search_items(item_type, args):
     if item_type == 'Found':
         sql += " AND i.item_type = 'Found' AND i.verification_status = 'Approved'"
     else:
-        sql += " AND i.item_type = 'Lost' AND i.verification_status != 'Rejected'"
+        sql += " AND i.item_type = 'Lost' AND i.verification_status = 'Approved'"
 
     if selected_category:
         sql += " AND i.category = ?"
@@ -87,7 +87,8 @@ def _search_items(item_type, args):
     sql += " ORDER BY i.created_at DESC"
     candidates = [dict(row) for row in query_db(sql, tuple(params))]
 
-    items = fuzzy_filter(candidates, search_query) if search_query else candidates
+    code_matches = [item for item in candidates if item.get('item_code') == search_query.upper()]
+    items = code_matches or (fuzzy_filter(candidates, search_query) if search_query else candidates)
     suggestion = suggest_correction(search_query, candidates) if search_query else None
 
     return {
@@ -156,14 +157,14 @@ def report_lost():
             flash(str(e), 'danger')
             return render_template('report_lost.html', **form)
 
-        item_id = execute_db(
+        item_id = insert_item(
             """
             INSERT INTO items (
                 user_id, title, description, category,
                 location, incident_date, image_filename,
-                item_type, verification_status, item_status
+                item_type, verification_status, item_status, item_code
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'Lost', 'Pending', 'Active')
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'Lost', 'Pending', 'Active', ?)
             """,
             (session['user_id'], form['title'], form['description'], form['category'],
              form['location'], form['incident_date'], image_filename),
@@ -208,15 +209,15 @@ def report_found():
             flash(str(e), 'danger')
             return render_template('report_found.html', faculty=faculty, **form)
 
-        item_id = execute_db(
+        item_id = insert_item(
             """
             INSERT INTO items (
                 user_id, title, description, category,
                 location, incident_date, image_filename,
                 item_type, verification_status, item_status,
-                custodian_id, custody_status, handover_notes
+                custodian_id, custody_status, handover_notes, item_code
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'Found', 'Pending', 'Active', ?, 'Awaiting Handover', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'Found', 'Pending', 'Active', ?, 'Awaiting Handover', ?, ?)
             """,
             (session['user_id'], form['title'], form['description'], form['category'],
              form['location'], form['incident_date'], image_filename,
@@ -284,13 +285,16 @@ def item_details(item_id):
     # Unverified found items and rejected reports are only visible to people involved.
     publicly_visible = (
         (item['item_type'] == 'Found' and item['verification_status'] == 'Approved')
-        or (item['item_type'] == 'Lost' and item['verification_status'] != 'Rejected')
+        or (item['item_type'] == 'Lost' and item['verification_status'] == 'Approved')
     )
     if not (publicly_visible or is_reporter or is_custodian):
         abort(404)
 
     my_claim = None
     can_claim = False
+    filed_claim = query_db(
+        'SELECT * FROM lost_item_claims WHERE item_id = ? ORDER BY claim_id DESC LIMIT 1',
+        (item_id,), one=True)
     if user_id and item['item_type'] == 'Found':
         my_claim = query_db(
             "SELECT * FROM claims WHERE item_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1",
@@ -300,6 +304,7 @@ def item_details(item_id):
             and item['item_status'] == 'Active'
             and not is_reporter
             and not is_staff
+            and not filed_claim
             and (my_claim is None or my_claim['status'] == 'Rejected')
         )
 
@@ -307,7 +312,9 @@ def item_details(item_id):
     if item['item_type'] == 'Lost' and item['item_status'] == 'Active':
         found = [dict(r) for r in query_db(
             ITEM_SELECT + " WHERE i.item_type = 'Found' AND i.verification_status = 'Approved' "
-                          "AND i.item_status = 'Active' ORDER BY i.created_at DESC")]
+                          "AND i.item_status = 'Active' "
+                          "AND NOT EXISTS (SELECT 1 FROM lost_item_claims c WHERE c.item_id = i.item_id) "
+                          "ORDER BY i.created_at DESC")]
         query = item['title']
         possible_matches = fuzzy_filter(found, query)[:4]
 
@@ -319,6 +326,7 @@ def item_details(item_id):
         show_private=is_reporter or is_custodian,
         is_custodian=is_custodian,
         possible_matches=possible_matches,
+        filed_claim=filed_claim,
     )
 
 

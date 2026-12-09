@@ -1,0 +1,10 @@
+<form action="{{ url_for('admin.reports') }}" method="GET" class="mb-4" role="search">
+    <input type="hidden" name="type" value="{{ item_type|default('All') }}">
+    <input type="hidden" name="status" value="{{ status|default('') }}">
+    <label for="admin-item-search" class="form-label fw-semibold">Search items by code or name</label>
+    <div class="d-flex gap-2 flex-wrap">
+        <input type="search" id="admin-item-search" name="q" value="{{ search_query|default('') }}" class="form-control" style="flex: 1; min-width: 180px;" placeholder="Enter item code or name">
+        <button class="btn btn-ct-primary">Search</button>
+        {% if search_query %}<a href="{{ url_for('admin.reports', type=item_type, status=status) }}" class="btn btn-ct-outline">Clear</a>{% endif %}
+    </div>
+</form>

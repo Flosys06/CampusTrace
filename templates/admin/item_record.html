@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Item #{{ item['item_id'] }} Record - CampusTrace{% endblock %}
+{% block title %}Item {{ item['item_code'] }} Record - CampusTrace{% endblock %}
 
 {% macro person(user, label) %}
     <div class="ct-private-box h-100">
@@ -25,36 +25,89 @@
     {% include 'admin/_nav.html' %}
 
     <div class="ct-panel mb-4">
-        <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
-            <div>
-                <h3 class="fw-bold mb-1">#{{ item['item_id'] }} · {{ item['title'] }}</h3>
-                <div class="d-flex gap-2 flex-wrap">
-                    <span class="ct-badge {% if item['item_type'] == 'Lost' %}ct-badge-lost{% else %}ct-badge-found{% endif %}">{{ item['item_type'] }}</span>
-                    <span class="ct-badge ct-badge-category">{{ item['category'] }}</span>
-                    <span class="ct-badge ct-badge-{{ item['verification_status']|lower }}">{{ item['verification_status'] }}</span>
-                    {% if item['custody_status'] %}<span class="ct-badge ct-badge-category">{{ item['custody_status'] }}</span>{% endif %}
-                    <span class="ct-badge ct-badge-{{ 'returned' if item['item_status'] == 'Returned' else 'category' }}">{{ item['item_status'] }}</span>
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="item-card-img-wrapper rounded-3" style="height: 320px;">
+                    {% if item['image_filename'] %}
+                        <img src="{{ url_for('static', filename='uploads/' + item['image_filename']) }}" alt="{{ item['title'] }}" class="item-card-img">
+                    {% else %}
+                        <div class="item-card-placeholder">
+                            <i class="bi bi-image fs-1"></i>
+                            <small>No photograph provided</small>
+                        </div>
+                    {% endif %}
                 </div>
             </div>
-            <a href="{{ url_for('items.item_details', item_id=item['item_id']) }}" class="btn btn-sm btn-ct-outline align-self-start">Public page</a>
-        </div>
-        <div class="row g-3 small">
-            <div class="col-md-6">
-                <p class="mb-2">{{ item['description'] }}</p>
-            </div>
-            <div class="col-md-6">
-                <div><span class="text-muted">{{ item['item_type'] }} at:</span> {{ item['location'] }}</div>
-                <div><span class="text-muted">Date:</span> {{ item['incident_date'] }}</div>
-                <div><span class="text-muted">Reported:</span> {{ item['created_at'] }}</div>
-                {% if item['received_at'] %}<div><span class="text-muted">Received by faculty:</span> {{ item['received_at'] }}</div>{% endif %}
-                {% if item['storage_location'] %}<div><span class="text-muted">Stored at:</span> {{ item['storage_location'] }}</div>{% endif %}
-                {% if item['handover_notes'] %}<div><span class="text-muted">Finder's note:</span> {{ item['handover_notes'] }}</div>{% endif %}
+            <div class="col-md-7">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% if item['item_type'] == 'Found' %}
+                    <span class="ct-badge ct-badge-found">Found</span>
+                    {% endif %}
+                    {% if item['item_status'] == 'Returned' %}
+                        <span class="ct-badge ct-badge-returned">Returned</span>
+                    {% elif item['item_status'] == 'Claimed' %}
+                        <span class="ct-badge ct-badge-pending">Claim Approved</span>
+                    {% else %}
+                        <span class="ct-badge ct-badge-{{ item['verification_status']|lower }}">{{ item['verification_status'] }}</span>
+                    {% endif %}
+                    <span class="ct-badge ct-badge-category">{{ item['category'] }}</span>
+                </div>
+
+                <h2 class="fw-bold mb-2">{{ item['title'] }}</h2>
+                    <p class="text-secondary mb-4">{{ item['description'] }}</p>
+
+                <div class="row g-3 border-top pt-3">
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">{{ 'Found At' if item['item_type'] == 'Found' else 'Last Known Location' }}</small>
+                        <span class="fw-semibold"><i class="bi bi-geo-alt text-danger me-1"></i>{{ item['location'] }}</span>
+                    </div>
+                    {% if item['item_type'] == 'Found' %}
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Date Found</small>
+                        <span class="fw-semibold"><i class="bi bi-calendar3 text-amber me-1"></i>{{ item['incident_date'] }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Reported On</small>
+                        <span class="fw-semibold">{{ item['created_at'] }}</span>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Item Code</small>
+                        <span class="fw-semibold"><i class="bi bi-upc-scan text-amber me-1"></i>{{ item['item_code'] }}</span>
+                    </div>
+                    {% if item['item_type'] == 'Found' and custodian %}
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">{{ 'Held By' if item['custody_status'] == 'In Custody' else 'Faculty Custodian' }}</small>
+                        <span class="fw-semibold"><i class="bi bi-person-badge text-amber me-1"></i>{{ custodian['name'] }}</span>
+                        <small class="d-block text-muted">
+                            {{ custodian['designation'] or '' }}{% if custodian['designation'] and custodian['department'] %}, {% endif %}{{ custodian['department'] or '' }}
+                        </small>
+                    </div>
+                    {% endif %}
+                </div>
+
+                {% if item['item_type'] == 'Found' %}
+                <div class="ct-private-box mt-4">
+                    <div class="small fw-bold text-amber mb-2"><i class="bi bi-lock-fill me-1"></i>Visible only to you and staff</div>
+                        <div class="small mb-1"><span class="text-muted">Custody status:</span> <strong>{{ item['custody_status'] or '-' }}</strong></div>
+                        {% if item['received_at'] %}<div class="small mb-1"><span class="text-muted">Received by faculty:</span> {{ item['received_at'] }}</div>{% endif %}
+                        {% if item['storage_location'] %}<div class="small mb-1"><span class="text-muted">Stored at:</span> {{ item['storage_location'] }}</div>{% endif %}
+                        {% if item['handover_notes'] %}<div class="small mb-1"><span class="text-muted">Finder's note:</span> {{ item['handover_notes'] }}</div>{% endif %}
+                        {% if item['custody_status'] == 'Awaiting Handover' and custodian and custodian['office_location'] %}
+                            <div class="small mb-1"><span class="text-muted">Drop-off point:</span> {{ custodian['office_location'] }}</div>
+                        {% endif %}
+                </div>
+                {% endif %}
+
+                {% if item['item_type'] == 'Lost' %}
+                <div class="mt-4 d-flex justify-content-end">{% with i=item %}{% include 'admin/_lost_actions.html' %}{% endwith %}</div>
+                {% endif %}
             </div>
         </div>
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-md-6">{{ person(reporter, 'Finder' if item['item_type'] == 'Found' else 'Reported by (owner)') }}</div>
+        <div class="col-md-6">{{ person(reporter, 'Finder' if item['item_type'] == 'Found' else 'Reported by') }}</div>
         {% if item['item_type'] == 'Found' %}
         <div class="col-md-6">
             {{ person(custodian, 'Faculty custodian') }}
@@ -72,6 +125,20 @@
         </div>
         {% endif %}
     </div>
+
+    {% if lost_claims %}
+    <div class="ct-panel mb-4">
+        <h5 class="fw-bold">Filed Claims</h5>
+        {% for claim in lost_claims %}
+        <div class="border-bottom py-3">
+            <div class="fw-semibold">{{ claim['name'] }}</div>
+            <div>USN: {{ claim['usn'] }} | Department: {{ claim['department'] }}</div>
+            <div class="small text-muted">Filed: {{ claim['filed_at'] }}</div>
+            <img src="{{ url_for('static', filename='uploads/' ~ claim['photo_filename']) }}" alt="Claim photo for {{ claim['name'] }}" class="img-thumbnail mt-2" style="max-height: 180px;">
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
 
     {% if return_record %}
     <div class="ct-panel mb-4 border-info">

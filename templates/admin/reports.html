@@ -5,15 +5,17 @@
 {% block content %}
 <div class="container py-4">
     {% include 'admin/_nav.html' %}
+    {% include 'admin/_item_search.html' %}
 
     <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
         <ul class="nav nav-pills ct-pills">
-            <li class="nav-item"><a class="nav-link {% if item_type == 'Found' %}active{% endif %}" href="{{ url_for('admin.reports', type='Found') }}">Found items</a></li>
-            <li class="nav-item"><a class="nav-link {% if item_type == 'Lost' %}active{% endif %}" href="{{ url_for('admin.reports', type='Lost') }}">Lost reports</a></li>
+            <li class="nav-item"><a class="nav-link {% if item_type == 'All' %}active{% endif %}" href="{{ url_for('admin.reports', type='All', q=search_query, status=status) }}">All items</a></li>
+            <li class="nav-item"><a class="nav-link {% if item_type == 'Found' %}active{% endif %}" href="{{ url_for('admin.reports', type='Found', q=search_query, status=status) }}">Found items</a></li>
+            <li class="nav-item"><a class="nav-link {% if item_type == 'Lost' %}active{% endif %}" href="{{ url_for('admin.reports', type='Lost', q=search_query, status=status) }}">Lost reports</a></li>
         </ul>
         <ul class="nav nav-pills ct-pills">
             {% for s in ['', 'Pending', 'Approved', 'Rejected'] %}
-                <li class="nav-item"><a class="nav-link {% if status == s %}active{% endif %}" href="{{ url_for('admin.reports', type=item_type, status=s) }}">{{ s or 'All' }}</a></li>
+                <li class="nav-item"><a class="nav-link {% if status == s %}active{% endif %}" href="{{ url_for('admin.reports', type=item_type, status=s, q=search_query) }}">{{ s or 'All' }}</a></li>
             {% endfor %}
         </ul>
     </div>
@@ -23,35 +25,29 @@
     <table class="ct-table">
         <thead>
             <tr>
-                <th>#</th><th>Item</th><th>Reported by</th><th>Where / When</th>
-                {% if item_type == 'Found' %}<th>Custody</th><th>Claims</th>{% else %}<th>Verification</th>{% endif %}
+                <th>Item Code</th><th>Item</th><th>Reported by</th><th>Where / When</th>
+                <th>Verification</th><th>Custody / Claims</th>
                 <th></th>
             </tr>
         </thead>
         <tbody>
         {% for i in items %}
             <tr>
-                <td class="text-muted">{{ i['item_id'] }}</td>
+                <td class="text-muted">{{ i['item_code'] }}</td>
                 <td><div class="fw-semibold">{{ i['title'] }}</div><small class="text-muted">{{ i['category'] }}</small></td>
                 <td><small>{{ i['reporter_name'] }}<br><span class="text-muted">{{ i['reporter_student_id'] or '' }}</span></small></td>
                 <td><small>{{ i['location'] }}<br><span class="text-muted">{{ i['incident_date'] }}</span></small></td>
-                {% if item_type == 'Found' %}
-                    <td><small>{{ i['custody_status'] or '-' }}{% if session.get('role') == 'admin' and i['custodian_name'] %}<br><span class="text-muted">{{ i['custodian_name'] }}</span>{% endif %}</small></td>
-                    <td>{% if i['pending_claims'] %}<span class="ct-badge ct-badge-pending">{{ i['pending_claims'] }} pending</span>{% else %}<small class="text-muted">{{ i['item_status'] }}</small>{% endif %}</td>
+                <td><span class="ct-badge ct-badge-{{ i['verification_status']|lower }}">{{ i['verification_status'] }}</span></td>
+                {% if i['item_type'] == 'Found' %}
+                    <td><small>{{ i['custody_status'] or '-' }}{% if session.get('role') == 'admin' and i['custodian_name'] %}<br><span class="text-muted">{{ i['custodian_name'] }}</span>{% endif %}</small><br>{% if i['pending_claims'] %}<span class="ct-badge ct-badge-pending">{{ i['pending_claims'] }} pending</span>{% else %}<small class="text-muted">{{ i['item_status'] }}</small>{% endif %}</td>
                 {% else %}
-                    <td>
-                        <span class="ct-badge ct-badge-{{ i['verification_status']|lower }}">{{ i['verification_status'] }}</span>
-                        {% if i['verification_status'] == 'Pending' %}
-                        <form action="{{ url_for('admin.verify_lost_report', item_id=i['item_id']) }}" method="POST" class="d-flex gap-1 mt-2">
-                            <input type="hidden" name="next" value="{{ request.full_path }}">
-                            <input type="text" name="remarks" class="form-control form-control-sm" placeholder="Remarks" maxlength="300" style="min-width: 110px;">
-                            <button name="decision" value="Approved" class="btn btn-sm btn-success" title="Approve"><i class="bi bi-check-lg"></i></button>
-                            <button name="decision" value="Rejected" class="btn btn-sm btn-outline-danger" title="Reject (remarks required)"><i class="bi bi-x-lg"></i></button>
-                        </form>
-                        {% endif %}
-                    </td>
+                    <td><small class="text-muted">Lost report</small></td>
                 {% endif %}
+                {% if i['item_type'] == 'Lost' %}
+                <td>{% include 'admin/_lost_actions.html' %}</td>
+                {% else %}
                 <td><a href="{{ url_for('admin.item_record', item_id=i['item_id']) }}" class="btn btn-sm btn-ct-outline">Record</a></td>
+                {% endif %}
             </tr>
         {% endfor %}
         </tbody>
@@ -60,7 +56,7 @@
     {% else %}
         <div class="ct-empty-state">
             <i class="bi bi-folder2-open text-secondary"></i>
-            <h5 class="fw-bold mt-2">No reports</h5>
+            <h5 class="fw-bold mt-2">{{ 'No matching items' if search_query else 'No reports' }}</h5>
         </div>
     {% endif %}
 </div>

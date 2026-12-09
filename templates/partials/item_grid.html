@@ -20,6 +20,7 @@
                 </div>
                 <div class="item-card-body">
                     <h5 class="item-card-title text-truncate" title="{{ item['title'] }}">{{ item['title'] }}</h5>
+                    <div class="small text-muted mb-2">Item Code: <strong>{{ item['item_code'] }}</strong></div>
                     <p class="item-card-desc">{{ item['description'][:90] }}{% if item['description']|length > 90 %}...{% endif %}</p>
                     <div class="item-card-meta">
                         <div class="item-card-meta-row">

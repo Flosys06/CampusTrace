@@ -26,7 +26,8 @@
                 <tr>
                     <td>
                         <div class="fw-semibold">{{ item['title'] }}</div>
-                        <small class="text-muted">{{ item['category'] }}</small>
+                        <div class="small text-muted mb-2">Item Code: <strong>{{ item['item_code'] }}</strong></div>
+                    <small class="text-muted">{{ item['category'] }}</small>
                     </td>
                     <td><span class="ct-badge {% if item['item_type'] == 'Lost' %}ct-badge-lost{% else %}ct-badge-found{% endif %}">{{ item['item_type'] }}</span></td>
                     <td><small>{{ item['location'] }}<br><span class="text-muted">{{ item['incident_date'] }}</span></small></td>

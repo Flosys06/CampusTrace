@@ -13,12 +13,14 @@ Faculty see only items in their custody; admins see everything.
 """
 import csv
 import io
+from datetime import datetime
 from flask import Blueprint, render_template, redirect, url_for, flash, request, session, abort, Response
 from werkzeug.security import generate_password_hash
 from routes.auth import admin_required, staff_required
 from utils.database import query_db, execute_db, log_event, get_db
 from utils.constants import DEPARTMENTS, ID_PROOF_TYPES, ITEM_CONDITIONS
 from utils.validation import validate_email, validate_phone
+from routes.items import _save_image
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
@@ -181,15 +183,16 @@ def decline_item(item_id):
 @staff_required
 def reports():
     item_type = request.args.get('type', 'Found')
-    if item_type not in ('Lost', 'Found'):
+    if item_type not in ('Lost', 'Found', 'All'):
         item_type = 'Found'
 
-    if item_type == 'Found':
+    if item_type in ('Found', 'All'):
         cond, params = _scope()
     else:
         cond, params = '1 = 1', ()   # lost reports can be moderated by any staff member
 
     status = request.args.get('status', '')
+    search_query = request.args.get('q', '').strip()
     sql = f"""
         SELECT i.*, u.name AS reporter_name, u.student_id AS reporter_student_id,
                f.name AS custodian_name,
@@ -197,15 +200,25 @@ def reports():
         FROM items i
         JOIN users u ON u.user_id = i.user_id
         LEFT JOIN users f ON f.user_id = i.custodian_id
-        WHERE {cond} AND i.item_type = ?
+        WHERE {cond}
     """
-    args = list(params) + [item_type]
+    args = list(params)
+    if item_type != 'All':
+        sql += ' AND i.item_type = ?'
+        args.append(item_type)
+    elif not _is_admin():
+        # Lost reports remain accessible to all staff; found reports retain custody scope.
+        sql = sql.replace(f'WHERE {cond}', 'WHERE (i.custodian_id = ? OR i.item_type = \'Lost\')')
+    if search_query:
+        sql += ' AND (instr(LOWER(i.item_code), LOWER(?)) > 0 OR instr(LOWER(i.title), LOWER(?)) > 0)'
+        args.extend([search_query, search_query])
     if status:
         sql += " AND i.verification_status = ?"
         args.append(status)
     sql += " ORDER BY i.created_at DESC"
     items = query_db(sql, tuple(args))
-    return render_template('admin/reports.html', items=items, item_type=item_type, status=status)
+    return render_template('admin/reports.html', items=items, item_type=item_type, status=status,
+                           search_query=search_query)
 
 
 @admin_bp.route('/reports/<int:item_id>/verify', methods=['POST'])
@@ -233,6 +246,55 @@ def verify_lost_report(item_id):
 
 
 # --------------------------------------------------------------------------- claims
+
+@admin_bp.route('/reports/<int:item_id>/claim', methods=['GET', 'POST'])
+@staff_required
+def file_lost_claim(item_id):
+    item = query_db("SELECT * FROM items WHERE item_id = ? AND item_type = 'Lost'",
+                    (item_id,), one=True)
+    if not item:
+        abort(404)
+    if item['verification_status'] != 'Approved':
+        flash('Verify the lost report before filing a claim.', 'warning')
+        return redirect(url_for('admin.dashboard'))
+
+    form = {}
+    if request.method == 'POST':
+        form = {key: request.form.get(key, '').strip() for key in ('name', 'usn', 'department')}
+        photo = request.files.get('photo')
+        error = None
+        if not all(form.values()):
+            error = 'Name, USN and Department are required.'
+        elif any(len(value) > 150 for value in form.values()):
+            error = 'Each field must be 150 characters or fewer.'
+        elif not photo or not photo.filename:
+            error = 'Please upload a photo.'
+        if not error:
+            try:
+                filename = _save_image(photo)
+            except ValueError as exc:
+                error = str(exc)
+        if error:
+            flash(error, 'danger')
+        else:
+            filed_at = datetime.now().astimezone().isoformat(timespec='seconds')
+            claim_id = execute_db("""
+                INSERT INTO lost_item_claims (item_id, filed_by, name, usn, department, photo_filename, filed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (item_id, session['user_id'], form['name'], form['usn'].upper(),
+                  form['department'], filename, filed_at), commit=False)
+            execute_db("""
+                UPDATE items SET item_type = 'Found', custodian_id = ?,
+                       custody_status = 'In Custody'
+                WHERE item_id = ?
+            """, (session['user_id'], item_id), commit=False)
+            log_event(item_id, session['user_id'], 'Lost item claim filed',
+                      f"Claim #{claim_id}: {form['name']} ({form['usn'].upper()}).", commit=False)
+            get_db().commit()
+            flash('Claim filed successfully. The item has moved to Found Items.', 'success')
+            return redirect(url_for('admin.item_record', item_id=item_id))
+    return render_template('admin/lost_claim_form.html', item=item, form=form,
+                           now=datetime.now().astimezone())
 
 @admin_bp.route('/claims')
 @staff_required
@@ -415,9 +477,10 @@ def item_record(item_id):
     faculty_options = query_db(
         "SELECT user_id, name, department FROM users WHERE role = 'faculty' AND is_active = 1 ORDER BY name"
     ) if _is_admin() else []
+    lost_claims = query_db('SELECT * FROM lost_item_claims WHERE item_id = ? ORDER BY claim_id DESC', (item_id,))
     return render_template('admin/item_record.html', item=item, reporter=reporter, custodian=custodian,
                            claims=claim_rows, return_record=return_record, events=events,
-                           faculty_options=faculty_options)
+                           faculty_options=faculty_options, lost_claims=lost_claims)
 
 
 RETURNS_SQL = """
