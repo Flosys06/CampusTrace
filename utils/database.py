@@ -188,6 +188,10 @@ def init_db(app=None):
             filed_at TEXT NOT NULL
         )
     """)
+    _add_missing_columns(cursor, 'lost_item_claims', {
+        'phone': 'TEXT',
+        'email': 'TEXT',
+    })
     # Apply the same board transition to claims filed before this workflow existed.
     cursor.execute("""
         UPDATE items SET item_type = 'Found', custody_status = 'In Custody',

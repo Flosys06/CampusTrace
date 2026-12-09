@@ -11,10 +11,8 @@ Every step is written to item_events; returns are kept in the returns table.
 
 Faculty see only items in their custody; admins see everything.
 """
-import csv
-import io
 from datetime import datetime
-from flask import Blueprint, render_template, redirect, url_for, flash, request, session, abort, Response
+from flask import Blueprint, render_template, redirect, url_for, flash, request, session, abort
 from werkzeug.security import generate_password_hash
 from routes.auth import admin_required, staff_required
 from utils.database import query_db, execute_db, log_event, get_db
@@ -78,8 +76,14 @@ def dashboard():
         return row['n']
 
     stats = {
-        'awaiting_handover': count("i.item_type = 'Found' AND i.custody_status = 'Awaiting Handover'"),
-        'returned': count("i.item_status = 'Returned'"),
+        'awaiting_handover': count("i.item_type = 'Found' AND i.custody_status = 'Awaiting Handover'") + query_db("""
+            SELECT COUNT(*) AS n FROM items i
+            WHERE i.item_type = 'Lost' AND i.verification_status = 'Approved'
+              AND NOT EXISTS (SELECT 1 FROM lost_item_claims c WHERE c.item_id = i.item_id)
+        """, one=True)['n'],
+        'returned': count("""(i.item_status = 'Returned' OR EXISTS (
+            SELECT 1 FROM lost_item_claims c WHERE c.item_id = i.item_id
+        ))"""),
     }
     disputes = query_db(f"""
         SELECT r.*, i.title, o.name AS owner_name
@@ -101,21 +105,6 @@ def dashboard():
 
 # --------------------------------------------------------------------------- handovers
 
-@admin_bp.route('/verification')
-@staff_required
-def verification():
-    """Queue of found items that finders say they are handing over."""
-    cond, params = _scope()
-    items = query_db(f"""
-        SELECT i.*, u.name AS finder_name, u.email AS finder_email, u.phone AS finder_phone,
-               u.student_id AS finder_student_id, f.name AS custodian_name
-        FROM items i
-        JOIN users u ON u.user_id = i.user_id
-        LEFT JOIN users f ON f.user_id = i.custodian_id
-        WHERE {cond} AND i.item_type = 'Found' AND i.custody_status = 'Awaiting Handover'
-        ORDER BY i.created_at ASC
-    """, params)
-    return render_template('admin/verification.html', items=items)
 
 
 @admin_bp.route('/items/<int:item_id>/receive', methods=['POST'])
@@ -124,13 +113,13 @@ def receive_item(item_id):
     item = _managed_item(item_id)
     if item['item_type'] != 'Found' or item['custody_status'] != 'Awaiting Handover':
         flash('This item is not awaiting handover.', 'warning')
-        return redirect(url_for('admin.verification'))
+        return redirect(url_for('admin.dashboard'))
 
     storage = request.form.get('storage_location', '').strip()
     remarks = request.form.get('remarks', '').strip() or None
     if not storage:
         flash('Please note where the item is being stored.', 'danger')
-        return redirect(url_for('admin.verification'))
+        return redirect(url_for('admin.dashboard'))
 
     execute_db("""
         UPDATE items SET verification_status = 'Approved', custody_status = 'In Custody',
@@ -146,7 +135,7 @@ def receive_item(item_id):
     get_db().commit()
 
     flash(f"Receipt confirmed. '{item['title']}' is now listed on the Found board.", 'success')
-    return redirect(url_for('admin.verification'))
+    return redirect(url_for('admin.dashboard'))
 
 
 @admin_bp.route('/items/<int:item_id>/decline', methods=['POST'])
@@ -155,12 +144,12 @@ def decline_item(item_id):
     item = _managed_item(item_id)
     if item['custody_status'] != 'Awaiting Handover':
         flash('This item is not awaiting handover.', 'warning')
-        return redirect(url_for('admin.verification'))
+        return redirect(url_for('admin.dashboard'))
 
     remarks = request.form.get('remarks', '').strip()
     if not remarks:
         flash('Please give a reason (e.g. item never handed over, duplicate report).', 'danger')
-        return redirect(url_for('admin.verification'))
+        return redirect(url_for('admin.dashboard'))
 
     execute_db("""
         UPDATE items SET verification_status = 'Rejected', custody_status = 'Handover Rejected'
@@ -174,7 +163,7 @@ def decline_item(item_id):
     get_db().commit()
 
     flash('Handover rejected and the finder\'s report closed.', 'info')
-    return redirect(url_for('admin.verification'))
+    return redirect(url_for('admin.dashboard'))
 
 
 # --------------------------------------------------------------------------- reports
@@ -260,15 +249,22 @@ def file_lost_claim(item_id):
 
     form = {}
     if request.method == 'POST':
-        form = {key: request.form.get(key, '').strip() for key in ('name', 'usn', 'department')}
+        form = {key: request.form.get(key, '').strip() for key in ('name', 'usn', 'department', 'phone', 'email')}
         photo = request.files.get('photo')
         error = None
         if not all(form.values()):
-            error = 'Name, USN and Department are required.'
-        elif any(len(value) > 150 for value in form.values()):
+            error = 'Name, USN, Department, Phone number and Email are required.'
+        elif any(len(form[key]) > 150 for key in ('name', 'usn', 'department')):
             error = 'Each field must be 150 characters or fewer.'
         elif not photo or not photo.filename:
             error = 'Please upload a photo.'
+        if not error:
+            valid_phone, phone = validate_phone(form['phone'])
+            valid_email, email = validate_email(form['email'], check_existence=False)
+            if not valid_phone:
+                error = phone
+            elif not valid_email:
+                error = email
         if not error:
             try:
                 filename = _save_image(photo)
@@ -279,10 +275,10 @@ def file_lost_claim(item_id):
         else:
             filed_at = datetime.now().astimezone().isoformat(timespec='seconds')
             claim_id = execute_db("""
-                INSERT INTO lost_item_claims (item_id, filed_by, name, usn, department, photo_filename, filed_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO lost_item_claims (item_id, filed_by, name, usn, department, phone, email, photo_filename, filed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (item_id, session['user_id'], form['name'], form['usn'].upper(),
-                  form['department'], filename, filed_at), commit=False)
+                  form['department'], phone, email, filename, filed_at), commit=False)
             execute_db("""
                 UPDATE items SET item_type = 'Found', custodian_id = ?,
                        custody_status = 'In Custody'
@@ -296,29 +292,6 @@ def file_lost_claim(item_id):
     return render_template('admin/lost_claim_form.html', item=item, form=form,
                            now=datetime.now().astimezone())
 
-@admin_bp.route('/claims')
-@staff_required
-def claims():
-    cond, params = _scope()
-    status = request.args.get('status', 'Pending')
-    sql = f"""
-        SELECT c.*, i.title, i.image_filename, i.description, i.location AS found_location,
-               i.incident_date AS found_date, i.item_status, i.storage_location,
-               u.name AS claimant_name, u.email AS claimant_email, u.phone AS claimant_phone,
-               u.student_id AS claimant_student_id, u.department AS claimant_department,
-               (SELECT COUNT(*) FROM claims c2 WHERE c2.item_id = c.item_id AND c2.status = 'Pending') AS competing
-        FROM claims c
-        JOIN items i ON i.item_id = c.item_id
-        JOIN users u ON u.user_id = c.user_id
-        WHERE {cond}
-    """
-    args = list(params)
-    if status:
-        sql += " AND c.status = ?"
-        args.append(status)
-    sql += " ORDER BY c.created_at ASC"
-    rows = query_db(sql, tuple(args))
-    return render_template('admin/claims.html', claims=rows, status=status)
 
 
 @admin_bp.route('/claims/<int:claim_id>/decide', methods=['POST'])
@@ -332,13 +305,13 @@ def decide_claim(claim_id):
     if decision == 'approve':
         if claim['status'] != 'Pending':
             flash('Only pending claims can be approved.', 'warning')
-            return _back('admin.claims')
+            return _back('admin.dashboard')
         if item['item_status'] != 'Active':
             flash('Another claim on this item is already approved. Revoke it first.', 'warning')
-            return _back('admin.claims')
+            return _back('admin.dashboard')
         if not pickup:
             flash('Please give pickup instructions (where/when the owner should collect it).', 'danger')
-            return _back('admin.claims')
+            return _back('admin.dashboard')
         execute_db("""
             UPDATE claims SET status = 'Approved', admin_remarks = ?, pickup_instructions = ?,
                    reviewed_by = ?, updated_at = CURRENT_TIMESTAMP
@@ -352,10 +325,10 @@ def decide_claim(claim_id):
     elif decision == 'reject':
         if claim['status'] not in ('Pending', 'Approved'):
             flash('This claim can no longer be rejected.', 'warning')
-            return _back('admin.claims')
+            return _back('admin.dashboard')
         if not remarks:
             flash('Please give a reason for rejecting the claim.', 'danger')
-            return _back('admin.claims')
+            return _back('admin.dashboard')
         was_approved = claim['status'] == 'Approved'
         execute_db("""
             UPDATE claims SET status = 'Rejected', admin_remarks = ?, reviewed_by = ?,
@@ -373,7 +346,7 @@ def decide_claim(claim_id):
 
     get_db().commit()
     flash(msg, 'success')
-    return _back('admin.claims')
+    return _back('admin.dashboard')
 
 
 @admin_bp.route('/claims/<int:claim_id>/return', methods=['GET', 'POST'])
@@ -383,7 +356,7 @@ def record_return(claim_id):
     claim, item = _managed_claim(claim_id)
     if claim['status'] != 'Approved':
         flash('Only approved claims can be marked as returned.', 'warning')
-        return redirect(url_for('admin.claims'))
+        return redirect(url_for('admin.dashboard'))
 
     form = {}
     if request.method == 'POST':
@@ -481,54 +454,6 @@ def item_record(item_id):
     return render_template('admin/item_record.html', item=item, reporter=reporter, custodian=custodian,
                            claims=claim_rows, return_record=return_record, events=events,
                            faculty_options=faculty_options, lost_claims=lost_claims)
-
-
-RETURNS_SQL = """
-    SELECT r.*, i.title, i.category, i.location AS found_location, i.incident_date AS found_date,
-           o.name AS owner_name, o.student_id AS owner_student_id, o.department AS owner_department,
-           o.phone AS owner_phone, o.email AS owner_email,
-           fi.name AS finder_name, fi.student_id AS finder_student_id,
-           fa.name AS faculty_name, fa.department AS faculty_department
-    FROM returns r
-    JOIN items i ON i.item_id = r.item_id
-    JOIN users o ON o.user_id = r.owner_id
-    LEFT JOIN users fi ON fi.user_id = r.finder_id
-    JOIN users fa ON fa.user_id = r.faculty_id
-    WHERE {cond}
-    ORDER BY r.returned_at DESC
-"""
-
-
-@admin_bp.route('/returns')
-@staff_required
-def returns():
-    cond, params = _scope()
-    rows = query_db(RETURNS_SQL.format(cond=cond), params)
-    return render_template('admin/returns.html', returns=rows)
-
-
-@admin_bp.route('/returns.csv')
-@staff_required
-def returns_csv():
-    cond, params = _scope()
-    rows = query_db(RETURNS_SQL.format(cond=cond), params)
-    out = io.StringIO()
-    writer = csv.writer(out)
-    writer.writerow(['Return ID', 'Returned At', 'Item ID', 'Item', 'Category', 'Found At', 'Found On',
-                     'Owner', 'Owner Roll No', 'Owner Department', 'Owner Phone', 'Owner Email',
-                     'Verified Roll No', 'ID Proof', 'Condition', 'Finder', 'Finder Roll No',
-                     'Faculty', 'Faculty Department', 'Remarks', 'Owner Confirmed At',
-                     'Disputed', 'Owner Feedback'])
-    for r in rows:
-        writer.writerow([r['return_id'], r['returned_at'], r['item_id'], r['title'], r['category'],
-                         r['found_location'], r['found_date'], r['owner_name'], r['owner_student_id'],
-                         r['owner_department'], r['owner_phone'], r['owner_email'],
-                         r['verified_student_id'], r['id_proof_type'], r['item_condition'],
-                         r['finder_name'], r['finder_student_id'], r['faculty_name'],
-                         r['faculty_department'], r['remarks'], r['owner_confirmed_at'],
-                         'Yes' if r['owner_disputed'] else 'No', r['owner_feedback']])
-    return Response(out.getvalue(), mimetype='text/csv',
-                    headers={'Content-Disposition': 'attachment; filename=campustrace_returns.csv'})
 
 
 # --------------------------------------------------------------------------- faculty accounts

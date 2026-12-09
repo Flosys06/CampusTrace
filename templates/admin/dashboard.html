@@ -5,22 +5,19 @@
 {% block content %}
 <div class="container py-4">
     {% include 'admin/_nav.html' %}
-    {% include 'admin/_item_search.html' %}
 
     {% set tiles = [
-        ('admin.verification', {}, 'bi-inbox', 'Awaiting handover', stats.awaiting_handover, 'text-amber'),
-        ('admin.returns', {}, 'bi-check2-all', 'Returned', stats.returned, 'text-primary'),
+        ('bi-inbox', 'Awaiting handover', stats.awaiting_handover, 'text-amber'),
+        ('bi-check2-all', 'Returned', stats.returned, 'text-primary'),
     ] %}
     <div class="row g-3 mb-4">
-        {% for endpoint, args, icon, label, value, color in tiles %}
+        {% for icon, label, value, color in tiles %}
         <div class="col-6">
-            <a href="{{ url_for(endpoint, **args) }}" class="text-decoration-none">
                 <div class="metric-box h-100">
                     <i class="bi {{ icon }} fs-4 {{ color }}"></i>
                     <div class="metric-number">{{ value }}</div>
                     <div class="metric-label">{{ label }}</div>
                 </div>
-            </a>
         </div>
         {% endfor %}
     </div>
@@ -36,6 +33,8 @@
         </ul>
     </div>
     {% endif %}
+
+    {% include 'admin/_item_search.html' %}
 
     <div class="ct-panel">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">

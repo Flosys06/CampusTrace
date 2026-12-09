@@ -76,10 +76,8 @@
                     {% endif %}
                 </div>
 
-                {% if show_private and item['item_type'] == 'Found' %}
+                {% if show_private and item['item_type'] == 'Found' and (item['storage_location'] or item['handover_notes'] or (item['custody_status'] == 'Awaiting Handover' and item['custodian_office'])) %}
                 <div class="ct-private-box mt-4">
-                    <div class="small fw-bold text-amber mb-2"><i class="bi bi-lock-fill me-1"></i>Visible only to you and staff</div>
-                        <div class="small mb-1"><span class="text-muted">Custody status:</span> <strong>{{ item['custody_status'] or '-' }}</strong></div>
                         {% if item['storage_location'] %}<div class="small mb-1"><span class="text-muted">Stored at:</span> {{ item['storage_location'] }}</div>{% endif %}
                         {% if item['handover_notes'] %}<div class="small mb-1"><span class="text-muted">Finder's note:</span> {{ item['handover_notes'] }}</div>{% endif %}
                         {% if item['custody_status'] == 'Awaiting Handover' and item['custodian_office'] %}
@@ -98,6 +96,8 @@
             <dt class="col-sm-3">Name</dt><dd class="col-sm-9">{{ filed_claim['name'] }}</dd>
             <dt class="col-sm-3">USN</dt><dd class="col-sm-9">{{ filed_claim['usn'] }}</dd>
             <dt class="col-sm-3">Department</dt><dd class="col-sm-9">{{ filed_claim['department'] }}</dd>
+            <dt class="col-sm-3">Phone</dt><dd class="col-sm-9">{{ filed_claim['phone'] or '-' }}</dd>
+            <dt class="col-sm-3">Email</dt><dd class="col-sm-9">{{ filed_claim['email'] or '-' }}</dd>
             <dt class="col-sm-3">Date and time</dt><dd class="col-sm-9">{{ filed_claim['filed_at'] }}</dd>
         </dl>
         <img src="{{ url_for('static', filename='uploads/' ~ filed_claim['photo_filename']) }}" alt="Claim photo for {{ filed_claim['name'] }}" class="img-thumbnail" style="max-height: 280px;">
@@ -113,7 +113,6 @@
                 {% if my_claim['status'] == 'Approved' and my_claim['pickup_instructions'] %}
                     <div class="alert alert-success mb-2"><strong>Pickup:</strong> {{ my_claim['pickup_instructions'] }} Bring your college ID.</div>
                 {% endif %}
-                <a href="{{ url_for('claims.my_claims') }}" class="btn btn-sm btn-ct-outline">Go to My Claims</a>
             {% elif can_claim %}
                 <h5 class="fw-bold mb-1"><i class="bi bi-hand-index-thumb text-amber me-2"></i>Is this yours? Claim it</h5>
                 <p class="text-muted small mb-3">

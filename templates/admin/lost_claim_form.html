@@ -7,16 +7,34 @@
         <h3 class="fw-bold">File Claim</h3>
         <p class="text-muted">{{ item['title'] }} &middot; Item Code: {{ item['item_code'] }}</p>
         <form method="POST" enctype="multipart/form-data">
-            {% for field, label in [('name', 'Name'), ('usn', 'USN'), ('department', 'Department')] %}
+            {% for field, label in [('name', 'Name'), ('usn', 'USN')] %}
             <div class="mb-3">
                 <label for="{{ field }}" class="form-label">{{ label }}</label>
                 <input id="{{ field }}" name="{{ field }}" value="{{ form.get(field, '') }}" class="form-control" maxlength="150" required>
             </div>
             {% endfor %}
             <div class="mb-3">
+                <label for="department" class="form-label">Department</label>
+                <select class="form-select" id="department" name="department" required>
+                    <option value="">Select department</option>
+                    {% for dept in DEPARTMENTS %}
+                        <option value="{{ dept }}" {% if form.get('department') == dept %}selected{% endif %}>{{ dept }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="mb-3">
+                <label for="phone" class="form-label">Phone number</label>
+                <input type="tel" id="phone" name="phone" value="{{ form.get('phone', '') }}" class="form-control" maxlength="10" autocomplete="tel" required>
+            </div>
+            <div class="mb-3">
+                <label for="email" class="form-label">Email</label>
+                <input type="email" id="email" name="email" value="{{ form.get('email', '') }}" class="form-control" maxlength="254" autocomplete="email" required>
+            </div>
+            <div class="mb-3">
                 <label for="photo" class="form-label">Photo</label>
                 <input type="file" id="photo" name="photo" class="form-control" accept="image/png,image/jpeg,image/webp" required>
                 <div class="form-text">JPG, PNG or WEBP. Maximum upload size: 5 MB.</div>
+                {% with camera_target='photo' %}{% include 'partials/camera_upload.html' %}{% endwith %}
             </div>
             <div class="row mb-3">
                 <div class="col-sm-6"><label for="claim_date" class="form-label">Date</label><input type="date" id="claim_date" class="form-control" value="{{ now.strftime('%Y-%m-%d') }}" readonly></div>
@@ -30,6 +48,7 @@
 </div>
 {% endblock %}
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/camera_upload.js') }}"></script>
 <script>
 function updateClaimClock() {
     const now = new Date();

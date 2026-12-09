@@ -367,7 +367,7 @@ def verify_contact():
 def login():
     """Authenticate user credentials and persist login record in SQLite database."""
     if session.get('user_id'):
-        return redirect(url_for('index'))
+        return redirect(url_for('admin.dashboard' if session.get('role') in STAFF_ROLES else 'index'))
 
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
@@ -419,11 +419,10 @@ def login():
 
         flash(f'Welcome back {user["name"]}!', 'success')
 
-        if next_url and next_url.startswith('/') and not next_url.startswith('//'):
-            return redirect(next_url)
-
         if user['role'] in STAFF_ROLES:
             return redirect(url_for('admin.dashboard'))
+        if next_url and next_url.startswith('/') and not next_url.startswith('//'):
+            return redirect(next_url)
         return redirect(url_for('index'))
 
     return render_template('login.html')

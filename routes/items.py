@@ -230,7 +230,7 @@ def report_found():
         office = f" at {custodian['office_location']}" if custodian['office_location'] else ''
         flash(f"Thank you! Please hand the item to {custodian['name']}{office}. "
               "It will be listed publicly once they confirm receipt.", 'success')
-        return redirect(url_for('items.my_reports'))
+        return redirect(url_for('items.lost_items'))
 
     return render_template('report_found.html', faculty=faculty)
 
@@ -330,11 +330,3 @@ def item_details(item_id):
     )
 
 
-@items_bp.route('/my-reports')
-@login_required
-def my_reports():
-    reports = query_db(
-        ITEM_SELECT + " WHERE i.user_id = ? ORDER BY i.created_at DESC",
-        (session['user_id'],),
-    )
-    return render_template('my_reports.html', reports=reports)

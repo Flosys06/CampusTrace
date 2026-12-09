@@ -24,6 +24,10 @@
 <div class="container py-4">
     {% include 'admin/_nav.html' %}
 
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-sm btn-ct-secondary mb-3">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back to Dashboard
+    </a>
+
     <div class="ct-panel mb-4">
         <div class="row g-4">
             <div class="col-md-5">
@@ -133,6 +137,8 @@
         <div class="border-bottom py-3">
             <div class="fw-semibold">{{ claim['name'] }}</div>
             <div>USN: {{ claim['usn'] }} | Department: {{ claim['department'] }}</div>
+            <div>Phone: {{ claim['phone'] or '-' }}</div>
+            <div>Email: {{ claim['email'] or '-' }}</div>
             <div class="small text-muted">Filed: {{ claim['filed_at'] }}</div>
             <img src="{{ url_for('static', filename='uploads/' ~ claim['photo_filename']) }}" alt="Claim photo for {{ claim['name'] }}" class="img-thumbnail mt-2" style="max-height: 180px;">
         </div>

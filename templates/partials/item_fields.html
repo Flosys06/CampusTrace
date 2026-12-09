@@ -33,6 +33,9 @@
         </button>
     </div>
     <small id="aiStatus" class="text-muted d-block mt-1"></small>
+    {% if verb == 'Lost' %}
+        {% with camera_target='image' %}{% include 'partials/camera_upload.html' %}{% endwith %}
+    {% endif %}
 </div>
 
 <div class="mb-3">

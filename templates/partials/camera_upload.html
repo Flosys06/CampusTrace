@@ -1,0 +1,12 @@
+<div class="mt-2" data-camera-upload data-target="{{ camera_target }}">
+    <button type="button" class="btn btn-sm btn-ct-outline" data-camera-open><i class="bi bi-camera me-1"></i> Use Camera</button>
+    <input type="file" accept="image/*" capture="environment" data-camera-native hidden>
+    <div data-camera-panel hidden class="mt-2">
+        <video data-camera-video autoplay playsinline muted class="rounded w-100" style="max-height: 320px;"></video>
+        <div class="d-flex gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-ct-primary" data-camera-capture>Take Photo</button>
+            <button type="button" class="btn btn-sm btn-ct-secondary" data-camera-cancel>Cancel</button>
+        </div>
+    </div>
+    <div class="small text-muted mt-1" data-camera-status role="status" aria-live="polite"></div>
+</div>
