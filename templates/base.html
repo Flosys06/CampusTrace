@@ -27,30 +27,32 @@
             </button>
 
             <div class="collapse navbar-collapse" id="navbarContent">
-                <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-lg-center gap-2">
+                <ul class="navbar-nav mx-auto mb-2 mb-lg-0 align-items-lg-center gap-2">
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'items.found_items' %}active{% endif %}" href="{{ url_for('items.found_items') }}">
-                            <i class="bi bi-box-seam me-1"></i> Found Items
+                            Found Items
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'items.lost_items' %}active{% endif %}" href="{{ url_for('items.lost_items') }}">
-                            <i class="bi bi-search me-1"></i> Lost Items
+                            Lost Items
                         </a>
                     </li>
                     {% if is_staff %}
                         <li class="nav-item">
                             <a class="nav-link {% if request.blueprint == 'admin' %}active{% endif %} text-amber" href="{{ url_for('admin.dashboard') }}">
-                                <i class="bi bi-shield-lock me-1"></i> {{ 'Admin' if session.get('role') == 'admin' else 'Faculty' }} Portal
+                                {{ 'Admin' if session.get('role') == 'admin' else 'Faculty' }} Portal
                             </a>
                         </li>
                     {% else %}
                         <li class="nav-item">
                             <a class="nav-link {% if request.endpoint == 'items.report_menu' %}active{% endif %}" href="{{ url_for('items.report_menu') }}">
-                                <i class="bi bi-plus-circle me-1"></i> Report
+                                Report
                             </a>
                         </li>
                     {% endif %}
+                </ul>
+                <ul class="navbar-nav mb-2 mb-lg-0 align-items-lg-center">
                     {% if session.get('user_id') %}
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle nav-user-dropdown d-flex align-items-center gap-2" href="#" id="userMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -104,7 +106,7 @@
                     {% else %}
                         <li class="nav-item">
                             <a class="nav-link" href="{{ url_for('auth.login') }}">
-                                <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+                                Sign In
                             </a>
                         </li>
                     {% endif %}
