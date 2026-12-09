@@ -1,0 +1,41 @@
+{# Common item fields for lost/found report forms. Expects: verb ('Lost' or 'Found'). #}
+<div class="mb-3">
+    <label for="title" class="form-label">Item Name <span class="text-danger">*</span></label>
+    <input type="text" class="form-control" id="title" name="title" maxlength="120" value="{{ title or '' }}" placeholder="e.g. Steel Water Bottle, Casio Calculator" required>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
+        <select class="form-select" id="category" name="category" required>
+            <option value="">Select Category</option>
+            {% for cat in CATEGORIES %}
+                <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-5">
+        <label for="location" class="form-label">{{ 'Where it was found' if verb == 'Found' else 'Last Known Location' }} <span class="text-danger">*</span></label>
+        <input type="text" class="form-control" id="location" name="location" maxlength="120" value="{{ location or '' }}" placeholder="e.g. Library 2nd Floor, Room 204, Cafeteria" required>
+    </div>
+    <div class="col-md-3">
+        <label for="incident_date" class="form-label">Date {{ verb }} <span class="text-danger">*</span></label>
+        <input type="date" class="form-control" id="incident_date" name="incident_date" value="{{ incident_date or '' }}" max="{{ today }}" required>
+    </div>
+</div>
+
+<div class="mb-3">
+    <label for="image" class="form-label">Photograph <span class="text-muted small fw-normal">(Optional, max 5 MB)</span></label>
+    <div class="d-flex gap-2">
+        <input type="file" class="form-control" id="image" name="image" accept=".jpg,.jpeg,.png,.webp">
+        <button type="button" id="aiAnalyzeBtn" data-url="{{ url_for('items.analyze_image') }}" class="btn btn-ct-outline btn-sm text-nowrap px-3" title="Auto-fill fields from photo">
+            <i class="bi bi-stars me-1"></i> Auto-Fill
+        </button>
+    </div>
+    <small id="aiStatus" class="text-muted d-block mt-1"></small>
+</div>
+
+<div class="mb-3">
+    <label for="description" class="form-label">Description <span class="text-danger">*</span></label>
+    <textarea class="form-control" id="description" name="description" rows="3" maxlength="1000" placeholder="General look of the item: size, colour, material..." required>{{ description or '' }}</textarea>
+</div>

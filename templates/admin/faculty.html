@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Faculty Custodians - CampusTrace{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    {% include 'admin/_nav.html' %}
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="ct-panel">
+                <h5 class="fw-bold mb-3"><i class="bi bi-person-plus text-amber me-2"></i>Add Faculty Custodian</h5>
+                <form method="POST">
+                    <div class="mb-2">
+                        <label class="form-label small" for="name">Full name *</label>
+                        <input class="form-control form-control-sm" id="name" name="name" value="{{ form.get('name', '') }}" required maxlength="80">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small" for="email">Email *</label>
+                        <input type="email" class="form-control form-control-sm" id="email" name="email" value="{{ form.get('email', '') }}" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small" for="phone">Phone</label>
+                        <input class="form-control form-control-sm" id="phone" name="phone" value="{{ form.get('phone', '') }}">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small" for="department">Department *</label>
+                        <select class="form-select form-select-sm" id="department" name="department" required>
+                            <option value="">Select</option>
+                            {% for d in DEPARTMENTS %}<option {% if form.get('department') == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small" for="designation">Designation</label>
+                        <input class="form-control form-control-sm" id="designation" name="designation" value="{{ form.get('designation', '') }}" placeholder="e.g. Assistant Professor">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small" for="office_location">Drop-off point</label>
+                        <input class="form-control form-control-sm" id="office_location" name="office_location" value="{{ form.get('office_location', '') }}" placeholder="e.g. CS Block, Staff Room 2">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small" for="password">Temporary password *</label>
+                        <input type="password" class="form-control form-control-sm" id="password" name="password" required minlength="6">
+                    </div>
+                    <button class="btn btn-ct-primary btn-sm w-100">Create Account</button>
+                </form>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            {% if members %}
+            <div class="table-responsive">
+            <table class="ct-table">
+                <thead><tr><th>Faculty</th><th>Department</th><th>Incoming</th><th>Holding</th><th>Returned</th><th></th></tr></thead>
+                <tbody>
+                {% for m in members %}
+                    <tr {% if not m['is_active'] %}class="opacity-50"{% endif %}>
+                        <td><strong>{{ m['name'] }}</strong><br><small class="text-muted">{{ m['email'] }}{% if m['designation'] %} · {{ m['designation'] }}{% endif %}</small>
+                            {% if m['office_location'] %}<br><small class="text-muted"><i class="bi bi-geo-alt"></i> {{ m['office_location'] }}</small>{% endif %}</td>
+                        <td><small>{{ m['department'] or '-' }}</small></td>
+                        <td>{{ m['incoming'] }}</td>
+                        <td>{{ m['holding'] }}</td>
+                        <td>{{ m['returned'] }}</td>
+                        <td>
+                            <form action="{{ url_for('admin.toggle_faculty', user_id=m['user_id']) }}" method="POST">
+                                <button class="btn btn-sm {{ 'btn-outline-danger' if m['is_active'] else 'btn-ct-outline' }}"
+                                        {% if m['is_active'] and (m['holding'] or m['incoming']) %}onclick="return confirm('This faculty member still has items. Transfer them from each item record first. Deactivate anyway?');"{% endif %}>
+                                    {{ 'Deactivate' if m['is_active'] else 'Reactivate' }}
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% else %}
+                <div class="ct-empty-state"><i class="bi bi-people"></i><h5 class="fw-bold mt-2">No faculty yet</h5></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

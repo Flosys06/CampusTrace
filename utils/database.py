@@ -45,6 +45,24 @@ def execute_db(query, args=(), commit=True):
     cur.close()
     return last_id
 
+def log_event(item_id, actor_id, action, details=None, commit=True):
+    """Append an entry to an item's audit trail."""
+    execute_db(
+        "INSERT INTO item_events (item_id, actor_id, action, details) VALUES (?, ?, ?, ?)",
+        (item_id, actor_id, action, details),
+        commit=commit,
+    )
+
+
+def _add_missing_columns(cursor, table, columns):
+    """ALTER TABLE ... ADD COLUMN for every column the table does not have yet."""
+    cursor.execute(f"PRAGMA table_info({table})")
+    existing = {row[1] for row in cursor.fetchall()}
+    for name, ddl in columns.items():
+        if name not in existing:
+            cursor.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+
+
 def init_db(app=None):
     """Initialize SQLite database tables and seed default admin account."""
     conn = sqlite3.connect(DATABASE_PATH)
@@ -65,11 +83,15 @@ def init_db(app=None):
         );
     """)
 
-    # Add phone column to existing databases if missing
-    cursor.execute("PRAGMA table_info(users)")
-    user_columns = {row[1] for row in cursor.fetchall()}
-    if 'phone' not in user_columns:
-        cursor.execute("ALTER TABLE users ADD COLUMN phone TEXT")
+    # Add newer user columns to existing databases if missing
+    _add_missing_columns(cursor, 'users', {
+        'phone': 'TEXT',
+        'student_id': 'TEXT',          # college roll / registration number (students)
+        'department': 'TEXT',
+        'designation': 'TEXT',         # e.g. Assistant Professor, Lab Incharge (faculty)
+        'office_location': 'TEXT',     # where finders can drop items off (faculty)
+        'is_active': 'INTEGER NOT NULL DEFAULT 1',
+    })
 
     # 2. Items Table
     cursor.execute("""
@@ -90,6 +112,15 @@ def init_db(app=None):
         );
     """)
 
+    _add_missing_columns(cursor, 'items', {
+        # Found-item custody chain: finder (items.user_id) -> faculty custodian -> owner
+        'custodian_id': 'INTEGER REFERENCES users(user_id) ON DELETE SET NULL',
+        'custody_status': 'TEXT',      # Awaiting Handover / In Custody / Returned / Handover Rejected
+        'handover_notes': 'TEXT',      # finder's notes for the faculty
+        'storage_location': 'TEXT',    # where the faculty is keeping the item
+        'received_at': 'TIMESTAMP',
+    })
+
     # 3. Claims Table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS claims (
@@ -107,6 +138,12 @@ def init_db(app=None):
             FOREIGN KEY (reviewed_by) REFERENCES users(user_id) ON DELETE SET NULL
         );
     """)
+
+    _add_missing_columns(cursor, 'claims', {
+        'lost_location': 'TEXT',
+        'lost_date': 'TEXT',
+        'pickup_instructions': 'TEXT',
+    })
 
     # 4. Verification Table
     cursor.execute("""
@@ -135,6 +172,45 @@ def init_db(app=None):
         );
     """)
 
+    # 6. Returns Table (official record of an item handed back to its owner)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS returns (
+            return_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id INTEGER NOT NULL,
+            claim_id INTEGER NOT NULL UNIQUE,
+            owner_id INTEGER NOT NULL,
+            finder_id INTEGER,
+            faculty_id INTEGER NOT NULL,
+            verified_student_id TEXT NOT NULL,
+            id_proof_type TEXT NOT NULL,
+            item_condition TEXT,
+            remarks TEXT,
+            returned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            owner_confirmed_at TIMESTAMP,
+            owner_feedback TEXT,
+            owner_disputed INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY (item_id) REFERENCES items(item_id) ON DELETE CASCADE,
+            FOREIGN KEY (claim_id) REFERENCES claims(claim_id) ON DELETE CASCADE,
+            FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE,
+            FOREIGN KEY (finder_id) REFERENCES users(user_id) ON DELETE SET NULL,
+            FOREIGN KEY (faculty_id) REFERENCES users(user_id) ON DELETE CASCADE
+        );
+    """)
+
+    # 7. Item Events Table (audit trail of every action on an item)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS item_events (
+            event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id INTEGER NOT NULL,
+            actor_id INTEGER,
+            action TEXT NOT NULL,
+            details TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (item_id) REFERENCES items(item_id) ON DELETE CASCADE,
+            FOREIGN KEY (actor_id) REFERENCES users(user_id) ON DELETE SET NULL
+        );
+    """)
+
     conn.commit()
 
     # Seed Default Administrator if no admin exists
@@ -150,6 +226,19 @@ def init_db(app=None):
         """, ("Campus Administrator", default_admin_email, hashed, "admin"))
         conn.commit()
         print(f"[CampusTrace] Default admin created: {default_admin_email} (Password: {default_admin_pass})")
+
+    # Seed a demo faculty account if none exists, so the handover flow can be tried out
+    cursor.execute("SELECT user_id FROM users WHERE role = 'faculty' LIMIT 1")
+    if not cursor.fetchone():
+        default_faculty_email = "faculty@college.edu"
+        default_faculty_pass = "Faculty123!"
+        cursor.execute("""
+            INSERT OR IGNORE INTO users (name, email, password_hash, role, department, designation, office_location)
+            VALUES (?, ?, ?, 'faculty', ?, ?, ?)
+        """, ("Demo Faculty", default_faculty_email, generate_password_hash(default_faculty_pass),
+              "Computer Science", "Assistant Professor", "CS Block, Staff Room 2"))
+        conn.commit()
+        print(f"[CampusTrace] Default faculty created: {default_faculty_email} (Password: {default_faculty_pass})")
 
     cursor.close()
     conn.close()

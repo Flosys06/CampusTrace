@@ -39,6 +39,26 @@
                     <small id="phoneStatus" class="d-block mt-1"></small>
                 </div>
 
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label for="student_id" class="form-label">Roll / Reg. Number</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-person-vcard"></i></span>
+                            <input type="text" class="form-control text-uppercase" id="student_id" name="student_id" value="{{ student_id or '' }}" placeholder="1RV22CS045" required>
+                        </div>
+                        <small class="text-muted d-block mt-1">Faculty verify this when returning your item.</small>
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="department" class="form-label">Department</label>
+                        <select class="form-select" id="department" name="department" required>
+                            <option value="">Select department</option>
+                            {% for dept in DEPARTMENTS %}
+                                <option value="{{ dept }}" {% if department == dept %}selected{% endif %}>{{ dept }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
                 <div class="mb-3">
                     <label for="password" class="form-label">Password</label>
                     <div class="input-group">

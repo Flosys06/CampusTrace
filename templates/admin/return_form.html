@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Record Return - CampusTrace{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    {% include 'admin/_nav.html' %}
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="ct-panel">
+                <div class="ct-panel-header">
+                    <h3 class="fw-bold mb-1"><i class="bi bi-person-check text-amber me-2"></i>Verify Owner &amp; Hand Over</h3>
+                    <p class="text-muted small mb-0">Check the person in front of you against the approved claim before giving them the item.</p>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="ct-private-box h-100">
+                            <div class="small text-muted text-uppercase fw-bold mb-1">Item</div>
+                            <div class="fw-semibold">{{ item['title'] }}</div>
+                            <div class="small">{{ item['category'] }}</div>
+                            <div class="small text-muted">Stored: {{ item['storage_location'] or '-' }}</div>
+                            <div class="small text-muted">Found by {{ finder['name'] if finder else 'unknown' }}{% if finder and finder['student_id'] %} ({{ finder['student_id'] }}){% endif %}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="ct-private-box h-100">
+                            <div class="small text-muted text-uppercase fw-bold mb-1">Approved claimant</div>
+                            <div class="fw-semibold">{{ claim['claimant_name'] }}</div>
+                            <div class="small">Registered roll no: <strong class="text-amber">{{ claim['claimant_student_id'] or 'not on file' }}</strong></div>
+                            <div class="small">{{ claim['claimant_department'] or '' }}</div>
+                            <div class="small text-muted">{{ claim['claimant_email'] }}{% if claim['claimant_phone'] %} · {{ claim['claimant_phone'] }}{% endif %}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <form method="POST">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="verified_student_id" class="form-label">Roll number on their ID <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control text-uppercase" id="verified_student_id" name="verified_student_id"
+                                   value="{{ form.get('verified_student_id', '') }}" required maxlength="20" autocomplete="off"
+                                   placeholder="Type it from the ID card, don't copy">
+                            <small class="text-muted">Must match the registered roll number.</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="id_proof_type" class="form-label">ID document checked <span class="text-danger">*</span></label>
+                            <select class="form-select" id="id_proof_type" name="id_proof_type" required>
+                                {% for p in ID_PROOF_TYPES %}
+                                    <option value="{{ p }}" {% if form.get('id_proof_type') == p %}selected{% endif %}>{{ p }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="item_condition" class="form-label">Item condition at handover <span class="text-danger">*</span></label>
+                            <select class="form-select" id="item_condition" name="item_condition" required>
+                                {% for cnd in ITEM_CONDITIONS %}
+                                    <option value="{{ cnd }}" {% if form.get('item_condition') == cnd %}selected{% endif %}>{{ cnd }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="remarks" class="form-label">Remarks</label>
+                            <input type="text" class="form-control" id="remarks" name="remarks" maxlength="300" value="{{ form.get('remarks', '') }}" placeholder="Optional">
+                        </div>
+                    </div>
+                    <div class="form-check mb-4">
+                        <input class="form-check-input" type="checkbox" id="identity_confirmed" name="identity_confirmed" required>
+                        <label class="form-check-label small" for="identity_confirmed">
+                            I have seen this person in person, their photo ID matches them, and I am handing over the item now.
+                        </label>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ url_for('admin.claims', status='Approved') }}" class="btn btn-ct-secondary px-4">Cancel</a>
+                        <button type="submit" class="btn btn-ct-primary px-4"><i class="bi bi-check2-all me-1"></i> Record Return</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

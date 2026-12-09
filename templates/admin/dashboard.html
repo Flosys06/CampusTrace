@@ -1,17 +1,63 @@
 {% extends "base.html" %}
 
-{% block title %}Admin Dashboard - CampusTrace{% endblock %}
+{% block title %}Staff Dashboard - CampusTrace{% endblock %}
 
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="fw-bold text-dark mb-1"><i class="bi bi-shield-lock-fill text-warning me-2"></i>CampusTrace Administration</h2>
-            <p class="text-muted small mb-0">Overview of campus lost & found operations, pending verifications, and claims.</p>
+    {% include 'admin/_nav.html' %}
+
+    {% set tiles = [
+        ('admin.verification', {}, 'bi-inbox', 'Awaiting handover', stats.awaiting_handover, 'text-amber'),
+        ('admin.reports', {'type': 'Found'}, 'bi-safe', 'In your custody' if session.get('role') != 'admin' else 'In custody', stats.in_custody, 'text-success'),
+        ('admin.claims', {'status': 'Pending'}, 'bi-person-question', 'Claims to review', stats.pending_claims, 'text-warning'),
+        ('admin.claims', {'status': 'Approved'}, 'bi-bag-check', 'Ready for pickup', stats.ready_for_pickup, 'text-info'),
+        ('admin.returns', {}, 'bi-check2-all', 'Returned', stats.returned, 'text-primary'),
+        ('admin.reports', {'type': 'Lost', 'status': 'Pending'}, 'bi-search', 'Lost reports to verify', stats.pending_lost, 'text-danger'),
+    ] %}
+    <div class="row g-3 mb-4">
+        {% for endpoint, args, icon, label, value, color in tiles %}
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="{{ url_for(endpoint, **args) }}" class="text-decoration-none">
+                <div class="metric-box h-100">
+                    <i class="bi {{ icon }} fs-4 {{ color }}"></i>
+                    <div class="metric-number">{{ value }}</div>
+                    <div class="metric-label">{{ label }}</div>
+                </div>
+            </a>
         </div>
+        {% endfor %}
     </div>
-    <div class="alert alert-info">
-        Admin dashboard overview modules will be initialized in Phase 7.
+
+    {% if disputes %}
+    <div class="alert alert-danger">
+        <strong><i class="bi bi-flag-fill me-1"></i>Owners reported problems with these returns:</strong>
+        <ul class="mb-0 mt-1">
+            {% for d in disputes %}
+                <li><a href="{{ url_for('admin.item_record', item_id=d['item_id']) }}" class="text-reset fw-semibold">{{ d['title'] }}</a>
+                    ({{ d['owner_name'] }}): "{{ d['owner_feedback'] }}"</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <div class="ct-panel">
+        <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-amber me-2"></i>Recent Activity</h5>
+        {% if events %}
+            <ul class="ct-timeline">
+                {% for e in events %}
+                <li>
+                    <div class="d-flex justify-content-between flex-wrap gap-2">
+                        <span><strong>{{ e['action'] }}</strong> ·
+                            <a href="{{ url_for('admin.item_record', item_id=e['item_id']) }}" class="text-amber text-decoration-none">{{ e['title'] }}</a></span>
+                        <small class="text-muted">{{ e['created_at'] }}</small>
+                    </div>
+                    <small class="text-muted">{{ e['actor_name'] or 'System' }}{% if e['actor_role'] %} ({{ e['actor_role'] }}){% endif %}{% if e['details'] %}: {{ e['details'] }}{% endif %}</small>
+                </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-muted small mb-0">No activity yet.</p>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

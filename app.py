@@ -1,10 +1,12 @@
 import os
+from datetime import date
 from dotenv import load_dotenv
 from flask import Flask, render_template, session, redirect, url_for
 
 load_dotenv(override=True)
 
 from utils.database import init_db, close_db, query_db
+from utils.constants import CATEGORIES, DEPARTMENTS, ID_PROOF_TYPES, ITEM_CONDITIONS, STAFF_ROLES
 from routes.auth import auth_bp
 from routes.items import items_bp
 from routes.claims import claims_bp
@@ -35,6 +37,17 @@ def create_app():
     app.register_blueprint(items_bp)
     app.register_blueprint(claims_bp)
     app.register_blueprint(admin_bp)
+
+    @app.context_processor
+    def inject_globals():
+        return {
+            'CATEGORIES': CATEGORIES,
+            'DEPARTMENTS': DEPARTMENTS,
+            'ID_PROOF_TYPES': ID_PROOF_TYPES,
+            'ITEM_CONDITIONS': ITEM_CONDITIONS,
+            'is_staff': session.get('role') in STAFF_ROLES,
+            'today': date.today().isoformat(),
+        }
 
     @app.route('/')
     def index():

@@ -674,3 +674,85 @@ h1, h2, h3, h4, h5, h6 {
 .border {
     border-color: var(--ct-border) !important;
 }
+
+/* ---------- Staff portal & custody workflow ---------- */
+.ct-private-box {
+    background-color: var(--ct-bg-secondary);
+    border: 1px dashed var(--ct-border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+}
+
+.ct-subnav {
+    border-bottom: 1px solid var(--ct-border);
+    gap: 0.25rem;
+}
+
+.ct-subnav .nav-link,
+.ct-pills .nav-link {
+    color: var(--ct-text-secondary);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.ct-subnav .nav-link {
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+}
+
+.ct-subnav .nav-link:hover,
+.ct-pills .nav-link:hover {
+    color: var(--ct-amber-light);
+}
+
+.ct-subnav .nav-link.active {
+    color: var(--ct-amber);
+    border-bottom-color: var(--ct-amber);
+}
+
+.ct-pills .nav-link {
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+}
+
+.ct-pills .nav-link.active {
+    background-color: var(--ct-amber-subtle);
+    color: var(--ct-amber);
+}
+
+.ct-timeline {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+    border-left: 2px solid var(--ct-border);
+}
+
+.ct-timeline li {
+    position: relative;
+    padding: 0 0 1rem 1.1rem;
+}
+
+.ct-timeline li::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 0.35rem;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: var(--ct-amber);
+}
+
+.ct-timeline li:last-child {
+    padding-bottom: 0;
+}
+
+.form-check-input {
+    background-color: var(--ct-bg-input);
+    border-color: var(--ct-border);
+}
+
+.form-check-input:checked {
+    background-color: var(--ct-amber);
+    border-color: var(--ct-amber);
+}

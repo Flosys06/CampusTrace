@@ -4,13 +4,81 @@
 
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="fw-bold text-dark mb-0">My Ownership Claims</h2>
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold text-dark mb-1">My Ownership Claims</h2>
+            <p class="text-muted small mb-0">Track claims on found items and confirm when you get your belongings back.</p>
+        </div>
+        <a href="{{ url_for('items.found_items') }}" class="btn btn-ct-outline btn-sm px-3"><i class="bi bi-search me-1"></i> Search Found Items</a>
     </div>
-    <div class="ct-empty-state">
-        <i class="bi bi-card-checklist text-secondary"></i>
-        <h5 class="fw-bold mt-2 text-dark">No active claims</h5>
-        <p class="text-muted small">Claims you make for found items will appear here with live verification status.</p>
-    </div>
+
+    {% if claims %}
+        <div class="d-flex flex-column gap-3">
+        {% for c in claims %}
+            <div class="ct-panel p-3 p-md-4">
+                <div class="row g-3 align-items-start">
+                    <div class="col-md-2 d-none d-md-block">
+                        <div class="item-card-img-wrapper rounded-3" style="height: 110px;">
+                            {% if c['image_filename'] %}
+                                <img src="{{ url_for('static', filename='uploads/' + c['image_filename']) }}" alt="{{ c['title'] }}" class="item-card-img">
+                            {% else %}
+                                <div class="item-card-placeholder"><i class="bi bi-image fs-3"></i></div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-10">
+                        <div class="d-flex justify-content-between flex-wrap gap-2 mb-1">
+                            <h5 class="fw-bold mb-0">
+                                <a href="{{ url_for('items.item_details', item_id=c['item_id']) }}" class="text-decoration-none text-dark">{{ c['title'] }}</a>
+                            </h5>
+                            <span class="ct-badge ct-badge-{{ c['status']|lower }}">{{ c['status'] }}</span>
+                        </div>
+                        <div class="small text-muted mb-2">
+                            Claim #{{ c['claim_id'] }} · submitted {{ c['created_at'] }} · held by {{ c['custodian_name'] or 'faculty' }}{% if c['custodian_department'] %} ({{ c['custodian_department'] }}){% endif %}
+                        </div>
+
+                        {% if c['status'] == 'Pending' %}
+                            <p class="small mb-2"><i class="bi bi-hourglass-split text-amber me-1"></i>Waiting for the faculty member to review your proof of ownership.</p>
+                            <form action="{{ url_for('claims.withdraw_claim', claim_id=c['claim_id']) }}" method="POST" onsubmit="return confirm('Withdraw this claim?');">
+                                <button class="btn btn-sm btn-ct-secondary">Withdraw claim</button>
+                            </form>
+                        {% elif c['status'] == 'Approved' %}
+                            <div class="alert alert-success small mb-0">
+                                <strong><i class="bi bi-check-circle me-1"></i>Approved! Collect your item.</strong><br>
+                                {{ c['pickup_instructions'] }}<br>
+                                {% if c['custodian_office'] %}Location: {{ c['custodian_office'] }}<br>{% endif %}
+                                Bring your <strong>college ID card</strong>; the faculty member will verify your roll number before handing it over.
+                            </div>
+                        {% elif c['status'] == 'Rejected' %}
+                            <p class="small mb-0 text-danger"><i class="bi bi-x-circle me-1"></i>{{ c['admin_remarks'] or 'Claim rejected.' }}</p>
+                        {% elif c['status'] == 'Returned' %}
+                            <p class="small mb-2"><i class="bi bi-check2-all text-info me-1"></i>Handed over on {{ c['returned_at'] }} (ID checked: {{ c['id_proof_type'] }}).</p>
+                            {% if not c['owner_confirmed_at'] %}
+                                <form action="{{ url_for('claims.acknowledge_return', claim_id=c['claim_id']) }}" method="POST" class="ct-private-box">
+                                    <label class="form-label small" for="fb{{ c['claim_id'] }}">Did you receive your item in good order?</label>
+                                    <textarea id="fb{{ c['claim_id'] }}" name="feedback" class="form-control form-control-sm mb-2" rows="2" maxlength="500" placeholder="Optional comment (required if reporting a problem)"></textarea>
+                                    <div class="d-flex gap-2 flex-wrap">
+                                        <button name="action" value="confirm" class="btn btn-sm btn-success"><i class="bi bi-hand-thumbs-up me-1"></i> Yes, I received it</button>
+                                        <button name="action" value="dispute" class="btn btn-sm btn-outline-danger"><i class="bi bi-flag me-1"></i> Report a problem</button>
+                                    </div>
+                                </form>
+                            {% elif c['owner_disputed'] %}
+                                <p class="small mb-0 text-warning"><i class="bi bi-flag-fill me-1"></i>You reported a problem on {{ c['owner_confirmed_at'] }}. Staff will follow up.</p>
+                            {% else %}
+                                <p class="small mb-0 text-success"><i class="bi bi-patch-check-fill me-1"></i>You confirmed receipt on {{ c['owner_confirmed_at'] }}. Case closed.</p>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+        </div>
+    {% else %}
+        <div class="ct-empty-state">
+            <i class="bi bi-card-checklist text-secondary"></i>
+            <h5 class="fw-bold mt-2 text-dark">No claims yet</h5>
+            <p class="text-muted small">Find your item on the <a href="{{ url_for('items.found_items') }}" class="text-amber">Found board</a> and submit a claim from its page.</p>
+        </div>
+    {% endif %}
 </div>
 {% endblock %}
