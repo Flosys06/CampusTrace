@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}Item #{{ item['item_id'] }} Record - CampusTrace{% endblock %}
+
+{% macro person(user, label) %}
+    <div class="ct-private-box h-100">
+        <div class="small text-muted text-uppercase fw-bold mb-1">{{ label }}</div>
+        {% if user %}
+            <div class="fw-semibold">{{ user['name'] }} <span class="ct-badge ct-badge-category ms-1">{{ user['role'] }}</span></div>
+            <div class="small">
+                {% if user['student_id'] %}Roll No: <strong>{{ user['student_id'] }}</strong><br>{% endif %}
+                {% if user['designation'] %}{{ user['designation'] }}<br>{% endif %}
+                {{ user['department'] or '' }}<br>
+                <span class="text-muted">{{ user['email'] }}{% if user['phone'] %} · {{ user['phone'] }}{% endif %}</span>
+                {% if user['office_location'] %}<br><span class="text-muted">{{ user['office_location'] }}</span>{% endif %}
+            </div>
+        {% else %}
+            <div class="small text-muted">-</div>
+        {% endif %}
+    </div>
+{% endmacro %}
+
+{% block content %}
+<div class="container py-4">
+    {% include 'admin/_nav.html' %}
+
+    <div class="ct-panel mb-4">
+        <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+            <div>
+                <h3 class="fw-bold mb-1">#{{ item['item_id'] }} · {{ item['title'] }}</h3>
+                <div class="d-flex gap-2 flex-wrap">
+                    <span class="ct-badge {% if item['item_type'] == 'Lost' %}ct-badge-lost{% else %}ct-badge-found{% endif %}">{{ item['item_type'] }}</span>
+                    <span class="ct-badge ct-badge-category">{{ item['category'] }}</span>
+                    <span class="ct-badge ct-badge-{{ item['verification_status']|lower }}">{{ item['verification_status'] }}</span>
+                    {% if item['custody_status'] %}<span class="ct-badge ct-badge-category">{{ item['custody_status'] }}</span>{% endif %}
+                    <span class="ct-badge ct-badge-{{ 'returned' if item['item_status'] == 'Returned' else 'category' }}">{{ item['item_status'] }}</span>
+                </div>
+            </div>
+            <a href="{{ url_for('items.item_details', item_id=item['item_id']) }}" class="btn btn-sm btn-ct-outline align-self-start">Public page</a>
+        </div>
+        <div class="row g-3 small">
+            <div class="col-md-6">
+                <p class="mb-2">{{ item['description'] }}</p>
+            </div>
+            <div class="col-md-6">
+                <div><span class="text-muted">{{ item['item_type'] }} at:</span> {{ item['location'] }}</div>
+                <div><span class="text-muted">Date:</span> {{ item['incident_date'] }}</div>
+                <div><span class="text-muted">Reported:</span> {{ item['created_at'] }}</div>
+                {% if item['received_at'] %}<div><span class="text-muted">Received by faculty:</span> {{ item['received_at'] }}</div>{% endif %}
+                {% if item['storage_location'] %}<div><span class="text-muted">Stored at:</span> {{ item['storage_location'] }}</div>{% endif %}
+                {% if item['handover_notes'] %}<div><span class="text-muted">Finder's note:</span> {{ item['handover_notes'] }}</div>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">{{ person(reporter, 'Finder' if item['item_type'] == 'Found' else 'Reported by (owner)') }}</div>
+        {% if item['item_type'] == 'Found' %}
+        <div class="col-md-6">
+            {{ person(custodian, 'Faculty custodian') }}
+            {% if faculty_options and item['item_status'] != 'Returned' %}
+            <form action="{{ url_for('admin.transfer_custody', item_id=item['item_id']) }}" method="POST" class="input-group input-group-sm mt-2">
+                <select name="faculty_id" class="form-select" required>
+                    <option value="">Transfer custody to...</option>
+                    {% for f in faculty_options %}{% if f['user_id'] != item['custodian_id'] %}
+                        <option value="{{ f['user_id'] }}">{{ f['name'] }} ({{ f['department'] }})</option>
+                    {% endif %}{% endfor %}
+                </select>
+                <button class="btn btn-ct-outline">Transfer</button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    {% if return_record %}
+    <div class="ct-panel mb-4 border-info">
+        <h5 class="fw-bold mb-3"><i class="bi bi-journal-check text-info me-2"></i>Return Record #{{ return_record['return_id'] }}</h5>
+        <div class="row g-3 small">
+            <div class="col-md-4">
+                <div class="text-muted">Returned to</div>
+                <div class="fw-semibold">{{ return_record['owner_name'] }}</div>
+                <div>Verified roll no: <strong>{{ return_record['verified_student_id'] }}</strong></div>
+                <div>{{ return_record['owner_email'] }}{% if return_record['owner_phone'] %} · {{ return_record['owner_phone'] }}{% endif %}</div>
+            </div>
+            <div class="col-md-4">
+                <div class="text-muted">Handed over by</div>
+                <div class="fw-semibold">{{ return_record['faculty_name'] }}</div>
+                <div>{{ return_record['returned_at'] }}</div>
+                <div>ID checked: {{ return_record['id_proof_type'] }}</div>
+                <div>Condition: {{ return_record['item_condition'] }}</div>
+                {% if return_record['remarks'] %}<div>Remarks: {{ return_record['remarks'] }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+                <div class="text-muted">Owner acknowledgement</div>
+                {% if not return_record['owner_confirmed_at'] %}
+                    <span class="ct-badge ct-badge-pending">Awaiting owner</span>
+                {% elif return_record['owner_disputed'] %}
+                    <span class="ct-badge ct-badge-rejected">Disputed</span>
+                    <div class="mt-1">{{ return_record['owner_confirmed_at'] }}: "{{ return_record['owner_feedback'] }}"</div>
+                {% else %}
+                    <span class="ct-badge ct-badge-approved">Confirmed</span>
+                    <div class="mt-1">{{ return_record['owner_confirmed_at'] }}{% if return_record['owner_feedback'] %}: "{{ return_record['owner_feedback'] }}"{% endif %}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if item['item_type'] == 'Found' %}
+    <div class="ct-panel mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-person-lines-fill text-amber me-2"></i>Claims ({{ claims|length }})</h5>
+        {% if claims %}
+        <div class="table-responsive">
+        <table class="ct-table">
+            <thead><tr><th>#</th><th>Claimant</th><th>Proof</th><th>Status</th><th>Reviewed</th></tr></thead>
+            <tbody>
+            {% for c in claims %}
+                <tr>
+                    <td class="text-muted">{{ c['claim_id'] }}</td>
+                    <td><small><strong>{{ c['claimant_name'] }}</strong><br>{{ c['claimant_student_id'] or '' }} · {{ c['claimant_department'] or '' }}<br><span class="text-muted">{{ c['claimant_email'] }}</span></small></td>
+                    <td><small>"{{ c['claim_description'] }}"<br><span class="text-muted">Lost at {{ c['lost_location'] or '?' }} on {{ c['lost_date'] or '?' }}</span></small></td>
+                    <td><span class="ct-badge ct-badge-{{ c['status']|lower }}">{{ c['status'] }}</span>
+                        {% if c['status'] == 'Approved' %}<br><a href="{{ url_for('admin.record_return', claim_id=c['claim_id']) }}" class="small text-amber">Hand over</a>{% endif %}</td>
+                    <td><small>{{ c['reviewer_name'] or '-' }}<br><span class="text-muted">{{ c['admin_remarks'] or '' }}</span></small></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+            <p class="text-muted small mb-0">No claims yet.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="ct-panel">
+        <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-amber me-2"></i>Audit Trail</h5>
+        {% if events %}
+        <ul class="ct-timeline">
+            {% for e in events %}
+            <li>
+                <div class="d-flex justify-content-between flex-wrap gap-2">
+                    <strong>{{ e['action'] }}</strong>
+                    <small class="text-muted">{{ e['created_at'] }}</small>
+                </div>
+                <small class="text-muted">{{ e['actor_name'] or 'System' }}{% if e['actor_role'] %} ({{ e['actor_role'] }}){% endif %}{% if e['details'] %}: {{ e['details'] }}{% endif %}</small>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+            <p class="text-muted small mb-0">No recorded events (this item predates the audit trail).</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

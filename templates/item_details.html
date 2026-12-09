@@ -4,10 +4,15 @@
 
 {% block content %}
 <div class="container py-4">
-    <div class="mb-3">
-        <a href="{{ url_for('items.lost_items') }}" class="btn btn-sm btn-ct-secondary">
-            <i class="bi bi-arrow-left me-1"></i> Back to Lost Items
-        </a>
+    <div class="mb-3 d-flex gap-2 flex-wrap">
+        {% if item and item['item_type'] == 'Found' %}
+            <a href="{{ url_for('items.found_items') }}" class="btn btn-sm btn-ct-secondary"><i class="bi bi-arrow-left me-1"></i> Back to Found Items</a>
+        {% else %}
+            <a href="{{ url_for('items.lost_items') }}" class="btn btn-sm btn-ct-secondary"><i class="bi bi-arrow-left me-1"></i> Back to Lost Items</a>
+        {% endif %}
+        {% if item and is_staff %}
+            <a href="{{ url_for('admin.item_record', item_id=item['item_id']) }}" class="btn btn-sm btn-ct-outline"><i class="bi bi-journal-text me-1"></i> Full Staff Record</a>
+        {% endif %}
     </div>
 
     {% if item %}
@@ -29,33 +34,124 @@
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     <span class="ct-badge {% if item['item_type'] == 'Lost' %}ct-badge-lost{% else %}ct-badge-found{% endif %}">{{ item['item_type'] }}</span>
                     <span class="ct-badge ct-badge-category">{{ item['category'] }}</span>
-                    <span class="ct-badge ct-badge-{{ item['verification_status']|lower }}">{{ item['verification_status'] }}</span>
+                    {% if item['item_status'] == 'Returned' %}
+                        <span class="ct-badge ct-badge-returned">Returned</span>
+                    {% elif item['item_status'] == 'Claimed' %}
+                        <span class="ct-badge ct-badge-pending">Claim Approved</span>
+                    {% else %}
+                        <span class="ct-badge ct-badge-{{ item['verification_status']|lower }}">{{ item['verification_status'] }}</span>
+                    {% endif %}
                 </div>
 
-                <h2 class="fw-bold mb-3">{{ item['title'] }}</h2>
+                <h2 class="fw-bold mb-2">{{ item['title'] }}</h2>
                 <p class="text-secondary mb-4">{{ item['description'] }}</p>
 
                 <div class="row g-3 border-top pt-3">
                     <div class="col-sm-6">
-                        <small class="text-muted d-block">Location</small>
+                        <small class="text-muted d-block">{{ 'Found At' if item['item_type'] == 'Found' else 'Last Known Location' }}</small>
                         <span class="fw-semibold"><i class="bi bi-geo-alt text-danger me-1"></i>{{ item['location'] }}</span>
                     </div>
                     <div class="col-sm-6">
-                        <small class="text-muted d-block">Date of Incident</small>
+                        <small class="text-muted d-block">Date {{ item['item_type'] }}</small>
                         <span class="fw-semibold"><i class="bi bi-calendar3 text-amber me-1"></i>{{ item['incident_date'] }}</span>
-                    </div>
-                    <div class="col-sm-6">
-                        <small class="text-muted d-block">Item Status</small>
-                        <span class="fw-semibold">{{ item['item_status'] }}</span>
                     </div>
                     <div class="col-sm-6">
                         <small class="text-muted d-block">Reported On</small>
                         <span class="fw-semibold">{{ item['created_at'] }}</span>
                     </div>
+                    {% if item['item_type'] == 'Found' and item['custodian_name'] %}
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">{{ 'Held By' if item['custody_status'] == 'In Custody' else 'Faculty Custodian' }}</small>
+                        <span class="fw-semibold"><i class="bi bi-person-badge text-amber me-1"></i>{{ item['custodian_name'] }}</span>
+                        <small class="d-block text-muted">
+                            {{ item['custodian_designation'] or '' }}{% if item['custodian_designation'] and item['custodian_department'] %}, {% endif %}{{ item['custodian_department'] or '' }}
+                        </small>
+                    </div>
+                    {% endif %}
                 </div>
+
+                {% if show_private and item['item_type'] == 'Found' %}
+                <div class="ct-private-box mt-4">
+                    <div class="small fw-bold text-amber mb-2"><i class="bi bi-lock-fill me-1"></i>Visible only to you and staff</div>
+                        <div class="small mb-1"><span class="text-muted">Custody status:</span> <strong>{{ item['custody_status'] or '-' }}</strong></div>
+                        {% if item['storage_location'] %}<div class="small mb-1"><span class="text-muted">Stored at:</span> {{ item['storage_location'] }}</div>{% endif %}
+                        {% if item['handover_notes'] %}<div class="small mb-1"><span class="text-muted">Finder's note:</span> {{ item['handover_notes'] }}</div>{% endif %}
+                        {% if item['custody_status'] == 'Awaiting Handover' and item['custodian_office'] %}
+                            <div class="small mb-1"><span class="text-muted">Drop-off point:</span> {{ item['custodian_office'] }}</div>
+                        {% endif %}
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
+
+    {# ---------------- Claim section for found items ---------------- #}
+    {% if item['item_type'] == 'Found' %}
+        <div class="ct-panel mt-4">
+            {% if my_claim and my_claim['status'] in ['Pending', 'Approved', 'Returned'] %}
+                <h5 class="fw-bold mb-2"><i class="bi bi-card-checklist text-amber me-2"></i>Your Claim</h5>
+                <p class="mb-2">Status: <span class="ct-badge ct-badge-{{ my_claim['status']|lower }}">{{ my_claim['status'] }}</span></p>
+                {% if my_claim['status'] == 'Approved' and my_claim['pickup_instructions'] %}
+                    <div class="alert alert-success mb-2"><strong>Pickup:</strong> {{ my_claim['pickup_instructions'] }} Bring your college ID.</div>
+                {% endif %}
+                <a href="{{ url_for('claims.my_claims') }}" class="btn btn-sm btn-ct-outline">Go to My Claims</a>
+            {% elif can_claim %}
+                <h5 class="fw-bold mb-1"><i class="bi bi-hand-index-thumb text-amber me-2"></i>Is this yours? Claim it</h5>
+                <p class="text-muted small mb-3">
+                    {{ item['custodian_name'] }} will check your answers against the item they are holding.
+                    You'll need to show your college ID at pickup.
+                    {% if my_claim and my_claim['status'] == 'Rejected' %}<br><span class="text-warning">Your previous claim was rejected{% if my_claim['admin_remarks'] %}: "{{ my_claim['admin_remarks'] }}"{% endif %}.</span>{% endif %}
+                </p>
+                {% if session.get('user_id') %}
+                <form action="{{ url_for('claims.submit_claim', item_id=item['item_id']) }}" method="POST">
+                    <div class="mb-3">
+                        <label for="claim_description" class="form-label">Proof of Ownership <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="claim_description" name="claim_description" rows="3" minlength="20" maxlength="1000" required
+                                  placeholder="Details only the owner would know: stickers, scratches, contents, wallpaper, serial number, name written inside..."></textarea>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            <label for="lost_location" class="form-label">Where did you lose it? <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="lost_location" name="lost_location" maxlength="120" required placeholder="e.g. Library reading hall">
+                        </div>
+                        <div class="col-md-5">
+                            <label for="lost_date" class="form-label">When? <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="lost_date" name="lost_date" max="{{ today }}" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-ct-primary px-4"><i class="bi bi-send me-1"></i> Submit Claim</button>
+                </form>
+                {% endif %}
+            {% elif not session.get('user_id') and item['item_status'] == 'Active' and item['verification_status'] == 'Approved' %}
+                <p class="mb-0">Is this yours? <a href="{{ url_for('auth.login', next=request.path) }}" class="text-amber fw-semibold">Sign in</a> to submit an ownership claim.</p>
+            {% elif item['item_status'] == 'Claimed' %}
+                <p class="mb-0 text-muted"><i class="bi bi-hourglass-split me-1"></i>A claim on this item has been approved and is awaiting pickup.</p>
+            {% elif item['item_status'] == 'Returned' %}
+                <p class="mb-0 text-muted"><i class="bi bi-check2-all me-1"></i>This item has been returned to its owner.</p>
+            {% elif item['custody_status'] == 'Awaiting Handover' %}
+                <p class="mb-0 text-muted"><i class="bi bi-hourglass me-1"></i>Waiting for {{ item['custodian_name'] }} to confirm they received this item.</p>
+            {% else %}
+                <p class="mb-0 text-muted">Claims are not available for this item.</p>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {# ---------------- Possible matches for lost items ---------------- #}
+    {% if item['item_type'] == 'Lost' and item['item_status'] == 'Active' %}
+        <div class="mt-4">
+            <h4 class="fw-bold mb-1"><i class="bi bi-magic text-amber me-2"></i>Possible Matches</h4>
+            <p class="text-muted small mb-3">Found items held by faculty that look similar to this report (matched even with spelling differences).</p>
+            {% if possible_matches %}
+                {% with items=possible_matches, item_type='Found' %}{% include 'partials/item_grid.html' %}{% endwith %}
+            {% else %}
+                <div class="ct-empty-state py-4">
+                    <i class="bi bi-hourglass text-secondary"></i>
+                    <p class="text-muted small mb-0 mt-2">No similar found items yet. Check back later; new items are listed as soon as a faculty member receives them.</p>
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+
     {% else %}
     <div class="ct-empty-state">
         <i class="bi bi-exclamation-circle"></i>

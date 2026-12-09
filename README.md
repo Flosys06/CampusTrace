@@ -9,6 +9,9 @@ CampusTrace is a Flask-based lost-and-found web portal for college campuses. Stu
 - **AI-Assisted Item Reporting**: Upload an item image (`POST /analyze-image`) to automatically populate the item's title, category, incident date (with JPEG EXIF date fallback), and description using Google's Gemini Vision API (`gemini-3.5-flash-lite`).
 - **Ownership Claims**: Submit claims with verification descriptions on listed items and track their status (`Pending`, `Approved`, `Rejected`, `Returned`) under **My Claims**.
 - **Admin Moderation Panel**: Dedicated admin views for dashboard overview, report verification (`Pending`, `Approved`, `Rejected`), and claim review/resolution.
+- **Faculty Custody Workflow**: Finders report a found item and pick the faculty member they hand it to. That faculty member confirms receipt (the item then goes public), reviews ownership claims against the item they hold, and records the return after checking the owner's roll number and photo ID. The owner then acknowledges receipt or flags a problem.
+- **Typo-Tolerant Live Search**: The Lost/Found boards search as you type and tolerate misspellings ("botel", "bottttle" → "bottle"), with "did you mean" suggestions and possible matches shown on each lost report (`utils/fuzzy_search.py`, pure Python).
+- **Records & Audit Trail**: Every action is logged in `item_events`. Completed handovers go into `returns` (owner, finder, faculty, verified roll no., ID type, condition, acknowledgement), which can be exported as CSV.
 
 ## Tech Stack
 
@@ -74,4 +77,11 @@ On first startup, `utils/database.py` creates the SQLite tables (`users`, `items
 - **Email**: `admin@college.edu`
 - **Password**: `Admin123!`
 
-> Change or remove the default admin credentials before deploying to a shared environment.
+A demo faculty account is also seeded if no faculty exists:
+
+- **Email**: `faculty@college.edu`
+- **Password**: `Faculty123!`
+
+Admins create more faculty accounts under **Admin Portal → Faculty**. Students self-register with their roll number and department.
+
+> Change or remove the default admin and faculty credentials before deploying to a shared environment.

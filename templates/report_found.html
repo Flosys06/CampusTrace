@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Report Found Item - CampusTrace{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="ct-panel">
+                <div class="ct-panel-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h3 class="fw-bold mb-1"><i class="bi bi-hand-thumbs-up text-success me-2"></i>Report a Found Item</h3>
+                        <p class="text-muted small mb-0">Thank you for helping! Describe the item and choose the faculty member you will hand it to.</p>
+                    </div>
+                    <a href="{{ url_for('items.found_items') }}" class="btn btn-sm btn-ct-secondary">
+                        <i class="bi bi-arrow-left me-1"></i> Back
+                    </a>
+                </div>
+
+                <ol class="small text-muted mb-4 ps-3">
+                    <li>Submit this form.</li>
+                    <li>Hand the item to the faculty member you select below.</li>
+                    <li>They confirm receipt, and the item appears on the Found board for its owner.</li>
+                    <li>The faculty member verifies the owner's ID before returning it. You can track this under <em>My Reports</em>.</li>
+                </ol>
+
+                {% if not faculty %}
+                    <div class="alert alert-warning">
+                        No faculty custodians are registered yet. Please contact the administration office.
+                    </div>
+                {% else %}
+                <form action="{{ url_for('items.report_found') }}" method="POST" enctype="multipart/form-data">
+                    {% with verb='Found' %}{% include 'partials/item_fields.html' %}{% endwith %}
+
+                    <h5 class="fw-bold mt-4 mb-3 border-top pt-3"><i class="bi bi-person-badge text-amber me-2"></i>Hand Over To</h5>
+                    <div class="mb-3">
+                        <label for="faculty_id" class="form-label">Faculty Member <span class="text-danger">*</span></label>
+                        <select class="form-select" id="faculty_id" name="faculty_id" required>
+                            <option value="">Select the faculty member receiving the item</option>
+                            {% set ns = namespace(dept=None) %}
+                            {% for f in faculty %}
+                                {% if f['department'] != ns.dept %}
+                                    {% if ns.dept is not none %}</optgroup>{% endif %}
+                                    <optgroup label="{{ f['department'] or 'Other' }}">
+                                    {% set ns.dept = f['department'] %}
+                                {% endif %}
+                                <option value="{{ f['user_id'] }}" data-office="{{ f['office_location'] or '' }}"
+                                        {% if faculty_id == f['user_id']|string %}selected{% endif %}>
+                                    {{ f['name'] }}{% if f['designation'] %} ({{ f['designation'] }}){% endif %}
+                                </option>
+                                {% if loop.last %}</optgroup>{% endif %}
+                            {% endfor %}
+                        </select>
+                        <small id="officeHint" class="text-muted d-block mt-1"></small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="handover_notes" class="form-label">Note for the Faculty <span class="text-muted small fw-normal">(Optional)</span></label>
+                        <textarea class="form-control" id="handover_notes" name="handover_notes" rows="2" maxlength="500" placeholder="e.g. Will drop it at the staff room after 2 PM today.">{{ handover_notes or '' }}</textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <a href="{{ url_for('items.found_items') }}" class="btn btn-ct-secondary px-4">Cancel</a>
+                        <button type="submit" class="btn btn-success px-4">
+                            <i class="bi bi-check-circle me-1"></i> Submit Found Report
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/ai_autofill.js') }}"></script>
+<script>
+(function () {
+    const select = document.getElementById('faculty_id');
+    const hint = document.getElementById('officeHint');
+    if (!select) return;
+    function update() {
+        const opt = select.selectedOptions[0];
+        const office = opt && opt.dataset.office;
+        hint.textContent = office ? `Drop-off point: ${office}` : '';
+    }
+    select.addEventListener('change', update);
+    update();
+})();
+</script>
+{% endblock %}

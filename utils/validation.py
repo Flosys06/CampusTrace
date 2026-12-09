@@ -106,3 +106,16 @@ def validate_phone(phone):
         return False, "Please enter a real phone number."
 
     return True, normalized
+
+
+_STUDENT_ID_REGEX = re.compile(r"^[A-Z0-9][A-Z0-9/\-]{3,19}$")
+
+
+def validate_student_id(student_id):
+    """Validate a college roll / registration number (e.g. 1RV22CS045, 22BCE1234)."""
+    cleaned = re.sub(r"\s+", "", (student_id or "")).upper()
+    if not cleaned:
+        return False, "Roll / registration number is required."
+    if not _STUDENT_ID_REGEX.match(cleaned) or not re.search(r"\d", cleaned):
+        return False, "Please enter a valid roll / registration number (4-20 letters and digits)."
+    return True, cleaned
