@@ -100,11 +100,6 @@ def _search_items(item_type, args):
     }
 
 
-@items_bp.route('/report')
-def report_menu():
-    return render_template('report_menu.html')
-
-
 @items_bp.route('/lost')
 def lost_items():
     return render_template('lost_items.html', **_search_items('Lost', request.args))

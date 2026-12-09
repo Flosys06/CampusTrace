@@ -46,7 +46,7 @@
                         </li>
                     {% else %}
                         <li class="nav-item">
-                            <a class="nav-link {% if request.endpoint == 'items.report_menu' %}active{% endif %}" href="{{ url_for('items.report_menu') }}">
+                            <a class="nav-link {% if request.endpoint == 'items.report_lost' %}active{% endif %}" href="{{ url_for('items.report_lost') }}">
                                 Report
                             </a>
                         </li>
