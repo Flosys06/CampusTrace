@@ -12,6 +12,7 @@ from utils.fuzzy_search import fuzzy_filter, suggest_correction
 items_bp = Blueprint('items', __name__, url_prefix='/items')
 
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp'}
+IMAGE_MIME_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp'}
 
 ITEM_SELECT = """
     SELECT i.*,
@@ -250,19 +251,27 @@ def analyze_image():
         return jsonify({'error': 'Invalid image format. Use JPG, JPEG, PNG, or WEBP.'}), 400
 
     image_bytes = image_file.read()
+    if not image_bytes:
+        return jsonify({'error': 'The selected image is empty or could not be read. Please choose it again.'}), 400
     if len(image_bytes) > 5 * 1024 * 1024:
         return jsonify({'error': 'Image must be 5 MB or smaller.'}), 400
 
+    # Browsers sometimes send a blank or generic type; Gemini needs the real image type.
+    mime_type = image_file.mimetype
+    if not mime_type or not mime_type.startswith('image/'):
+        ext = image_file.filename.rsplit('.', 1)[1].lower()
+        mime_type = IMAGE_MIME_TYPES.get(ext, 'image/jpeg')
+
     try:
-        result = analyze_item_image(
-            image_bytes=image_bytes,
-            mime_type=image_file.mimetype or 'image/jpeg',
-        )
+        result = analyze_item_image(image_bytes=image_bytes, mime_type=mime_type)
         return jsonify(result)
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
     except RuntimeError as e:
         return jsonify({'error': str(e)}), 502
+    except Exception:
+        current_app.logger.exception('Image analysis failed')
+        return jsonify({'error': 'Could not analyze this image. Please try again or fill the fields manually.'}), 500
 
 
 @items_bp.route('/<int:item_id>')

@@ -1,49 +1,80 @@
 // "Auto-Fill" button on report forms: sends the chosen photo to the analyzer and fills the fields.
+// The same (or a duplicate) image can be analysed any number of times.
 (function () {
     const btn = document.getElementById('aiAnalyzeBtn');
     if (!btn) return;
 
-    btn.addEventListener('click', async function () {
-        const fileInput = document.getElementById('image');
-        const statusEl = document.getElementById('aiStatus');
+    const fileInput = document.getElementById('image');
+    const statusEl = document.getElementById('aiStatus');
+    let requestId = 0;
 
-        if (!fileInput.files || !fileInput.files[0]) {
-            statusEl.textContent = 'Please select an image first.';
-            statusEl.className = 'text-warning d-block mt-1';
+    function setStatus(text, cls) {
+        statusEl.textContent = text;
+        statusEl.className = `${cls} d-block mt-1`;
+    }
+
+    // A new pick (even of the same file) clears the previous result message.
+    fileInput.addEventListener('change', () => setStatus('', 'text-muted'));
+
+    btn.addEventListener('click', async function () {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) {
+            setStatus('Please select an image first.', 'text-warning');
+            return;
+        }
+
+        // Read the file now, into memory. If it was replaced or changed on disk after it was
+        // chosen (common with re-saved screenshots or duplicate file names), the browser's
+        // handle is stale and the upload would silently fail.
+        let snapshot;
+        try {
+            const bytes = await file.arrayBuffer();
+            snapshot = new File([bytes], file.name, { type: file.type || 'application/octet-stream' });
+        } catch (err) {
+            fileInput.value = '';  // so choosing the same file again fires "change"
+            setStatus('This file changed after it was selected. Please choose the image again.', 'text-danger');
             return;
         }
 
         const formData = new FormData();
-        formData.append('image', fileInput.files[0]);
+        formData.append('image', snapshot);
 
+        const thisRequest = ++requestId;
         btn.disabled = true;
-        statusEl.textContent = 'Analyzing image...';
-        statusEl.className = 'text-amber d-block mt-1';
+        setStatus('Analyzing image...', 'text-amber');
 
         try {
             const res = await fetch(btn.dataset.url, { method: 'POST', body: formData });
-            const data = await res.json();
+            let data = {};
+            try {
+                data = await res.json();
+            } catch (parseErr) {
+                // Non-JSON reply (e.g. a server error page); fall through to the generic message.
+            }
+            if (thisRequest !== requestId) return;  // a newer analysis superseded this one
 
             if (!res.ok) {
-                statusEl.textContent = data.error || 'Could not analyze image.';
-                statusEl.className = 'text-danger d-block mt-1';
+                setStatus(data.error || `Could not analyze image (HTTP ${res.status}). Please try again.`, 'text-danger');
                 return;
             }
 
             if (data.title) document.getElementById('title').value = data.title;
-            if (data.category) document.getElementById('category').value = data.category;
+            if (data.category) {
+                const select = document.getElementById('category');
+                if ([...select.options].some(o => o.value === data.category)) select.value = data.category;
+            }
             if (data.incident_date) document.getElementById('incident_date').value = data.incident_date;
             if (data.description) document.getElementById('description').value = data.description;
 
-            statusEl.textContent = data.source === 'gemini'
+            setStatus(data.source === 'gemini'
                 ? 'Fields auto-filled using Gemini AI. Please review before submitting.'
-                : 'Fields auto-filled locally (set GEMINI_API_KEY for full AI vision).';
-            statusEl.className = 'text-success d-block mt-1';
+                : 'Fields auto-filled locally (set GEMINI_API_KEY for full AI vision).', 'text-success');
         } catch (err) {
-            statusEl.textContent = 'Failed to analyze image. Please fill the fields manually.';
-            statusEl.className = 'text-danger d-block mt-1';
+            if (thisRequest === requestId) {
+                setStatus('Failed to analyze image. Check your connection and try again, or fill the fields manually.', 'text-danger');
+            }
         } finally {
-            btn.disabled = false;
+            if (thisRequest === requestId) btn.disabled = false;
         }
     });
 })();
