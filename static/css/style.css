@@ -69,6 +69,18 @@ h1, h2, h3, h4, h5, h6 {
     padding: 0.85rem 0;
 }
 
+.navbar-campustrace .container {
+    position: relative;
+}
+
+@media (min-width: 992px) {
+    .navbar-campustrace .navbar-nav-center {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+    }
+}
+
 .navbar-campustrace .navbar-brand {
     font-size: 1.35rem;
     font-weight: 700;
